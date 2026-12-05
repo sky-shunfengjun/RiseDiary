@@ -1,6 +1,6 @@
 package com.risediary.app.ui.settings
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,26 +9,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.risediary.app.R
 import com.risediary.app.data.BackgroundLockMode
-import com.risediary.app.ui.components.LiquidSegmentOption
-import com.risediary.app.ui.components.LiquidSegmentedControl
-import com.risediary.app.ui.theme.LocalRiseDarkTheme
+import com.risediary.app.ui.components.RiseSegmentedControl
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.risediary.app.ui.icons.AppIcons
 
@@ -44,7 +36,8 @@ internal fun SettingsThemeDropdown(
     val labels = remember(systemLabel, lightLabel, darkLabel) {
         listOf(systemLabel, lightLabel, darkLabel)
     }
-    OverlayDropdownPreference(
+    GlassDropdownPreference(
+        backdrop = null,
         items = labels,
         selectedIndex = optionKeys.indexOf(value).coerceAtLeast(0),
         title = stringResource(R.string.settings_theme),
@@ -66,29 +59,17 @@ internal fun SettingsThemeItem(
     val optionKeys = remember { listOf("system", "light", "dark") }
     val options = remember(systemLabel, lightLabel, darkLabel) {
         listOf(
-            LiquidSegmentOption(systemLabel, AppIcons.Palette),
-            LiquidSegmentOption(lightLabel, AppIcons.Palette),
-            LiquidSegmentOption(darkLabel, AppIcons.Palette)
+            systemLabel,
+            lightLabel,
+            darkLabel
         )
     }
-    val rowSurface by rememberUpdatedState(
-        if (LocalRiseDarkTheme.current) Color(0xFF20242B) else Color(0xF7FFFFFF)
-    )
-    val rowBackdrop = rememberLayerBackdrop {
-        drawRect(rowSurface)
-        drawContent()
-    }
-    SettingsChoiceLayout(icon, title, Modifier.layerBackdrop(rowBackdrop)) {
-        LiquidSegmentedControl(
+    SettingsChoiceLayout(icon, title) {
+        RiseSegmentedControl(
             options = options,
             selectedIndex = optionKeys.indexOf(value).coerceAtLeast(0),
             onSelected = { optionKeys.getOrNull(it)?.let(onSelect) },
-            backdrop = rowBackdrop,
-            modifier = it,
-            containerHeight = 40.dp,
-            contentPadding = 3.dp,
-            showIcons = false,
-            labelFontSize = 12.sp
+            modifier = it
         )
     }
 }
@@ -105,79 +86,55 @@ internal fun SettingsBackgroundLockModeItem(
     }
     val options = remember(alwaysLabel, exceptTimerLabel) {
         listOf(
-            LiquidSegmentOption(alwaysLabel, AppIcons.Lock),
-            LiquidSegmentOption(exceptTimerLabel, AppIcons.Timer)
+            alwaysLabel,
+            exceptTimerLabel
         )
-    }
-    val rowSurface by rememberUpdatedState(
-        if (LocalRiseDarkTheme.current) Color(0xFF20242B) else Color(0xF7FFFFFF)
-    )
-    val rowBackdrop = rememberLayerBackdrop {
-        drawRect(rowSurface)
-        drawContent()
     }
     SettingsChoiceLayout(
         icon = AppIcons.Timer,
         title = stringResource(R.string.settings_background_lock_mode),
-        captureModifier = Modifier.layerBackdrop(rowBackdrop),
         summary = stringResource(R.string.settings_background_lock_mode_summary)
     ) {
-        LiquidSegmentedControl(
+        RiseSegmentedControl(
             options = options,
             selectedIndex = modes.indexOf(value).coerceAtLeast(0),
             onSelected = { modes.getOrNull(it)?.let(onSelect) },
-            backdrop = rowBackdrop,
-            modifier = it,
-            containerHeight = 40.dp,
-            contentPadding = 3.dp,
-            showIcons = false,
-            labelFontSize = 12.sp
+            modifier = it
         )
     }
 }
 
 @Composable
-private fun SettingsChoiceLayout(
+internal fun SettingsChoiceLayout(
     icon: ImageVector,
     title: String,
-    captureModifier: Modifier,
     summary: String? = null,
     control: @Composable (Modifier) -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(captureModifier)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingsIcon(icon)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingsIcon(icon)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface
+                )
+                if (summary != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = title,
-                        fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                        fontWeight = FontWeight.Medium,
-                        color = MiuixTheme.colorScheme.onSurface
+                        text = summary,
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
-                    if (summary != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = summary,
-                            fontSize = MiuixTheme.textStyles.body2.fontSize,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        )
-                    }
                 }
             }
-            Spacer(modifier = Modifier.height(52.dp))
         }
-        control(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-        )
+        control(Modifier.fillMaxWidth())
     }
 }

@@ -57,7 +57,7 @@ class AppDatabaseMigrationTest {
         }
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         val sqlite = database.openHelper.writableDatabase
@@ -98,7 +98,7 @@ class AppDatabaseMigrationTest {
         }
 
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9)
+            .addMigrations(AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10)
             .allowMainThreadQueries()
             .build()
         val sqlite = database.openHelper.writableDatabase
@@ -127,10 +127,10 @@ class AppDatabaseMigrationTest {
             """.trimIndent())
         }
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10).allowMainThreadQueries().build()
         try {
             val sqlite = database.openHelper.writableDatabase
-            assertEquals(8, sqlite.version)
+            assertEquals(10, sqlite.version)
             assertEquals(3, queryCount(sqlite, "SELECT COUNT(*) FROM flights WHERE " +
                 "legacySpurtCount IS spurtCount AND legacyVolumeMl IS semenVolumeMl AND legacyVolumeInputMode = volumeInputMode"))
             assertEquals(3, queryCount(sqlite, "SELECT COUNT(*) FROM flights WHERE predictionMaxTicks IS NULL"))
@@ -154,10 +154,10 @@ class AppDatabaseMigrationTest {
             db.execSQL("INSERT INTO achievements VALUES(1,'milestone_1',1000,1)")
         }
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10).allowMainThreadQueries().build()
         try {
             val sqlite = database.openHelper.writableDatabase
-            assertEquals(8, sqlite.version)
+            assertEquals(10, sqlite.version)
             assertEquals(1, queryCount(sqlite, """SELECT COUNT(*) FROM flights WHERE id=1 AND
                 startTime=1000 AND endTime=61000 AND durationSeconds=60 AND semenVolumeMl=2.3 AND
                 volumeInputMode='estimated' AND legacySpurtCount=3 AND legacyVolumeMl=6.0 AND
@@ -178,10 +178,10 @@ class AppDatabaseMigrationTest {
                 'content://videos/document/1','video.mp4','video/mp4')""")
         }
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10).allowMainThreadQueries().build()
         try {
             val sqlite = database.openHelper.writableDatabase
-            assertEquals(8, sqlite.version)
+            assertEquals(10, sqlite.version)
             assertEquals("manual", queryString(sqlite, "SELECT timingSource FROM flights WHERE id=7"))
             assertEquals("content://videos/document/1", queryString(sqlite, "SELECT videoUri FROM flights WHERE id=7"))
             assertEquals(1, queryCount(sqlite, "SELECT COUNT(*) FROM flights WHERE recordDraftId IS NULL"))
@@ -206,10 +206,10 @@ class AppDatabaseMigrationTest {
             db.execSQL("INSERT INTO achievements VALUES(1,'milestone_1',1000,1)")
         }
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10).allowMainThreadQueries().build()
         val records = try {
             val sqlite = database.openHelper.writableDatabase
-            assertEquals(8, sqlite.version)
+            assertEquals(10, sqlite.version)
             assertTrue(hasIndex(sqlite, "index_flights_globalId"))
             assertEquals(1, queryCount(sqlite, """SELECT COUNT(*) FROM flights WHERE id=7 AND
                 startTime=1000 AND endTime=13000 AND durationSeconds=8 AND spurtCount IS NULL AND
@@ -248,7 +248,7 @@ class AppDatabaseMigrationTest {
             repeat(501) { index -> sqlite.execSQL("INSERT INTO length_records VALUES(?,1000,8.0,12.0,'keep')",arrayOf<Any>(index+1)) }
         }
         val database = Room.databaseBuilder(context,AppDatabase::class.java,databaseName)
-            .addMigrations(AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9).build()
+            .addMigrations(AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10).build()
         val originals = try {
             val rows=database.lengthRecordDao().getAll()
             assertEquals(501,rows.size); assertEquals(501,rows.map { it.globalId }.distinct().size)
@@ -334,7 +334,7 @@ class AppDatabaseMigrationTest {
                 VALUES(41,1000,61000,60,'[]','keep',1000,61000,'11111111-1111-4111-8111-111111111111')""")
         }
         val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_8_9).build()
+            .addMigrations(AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10).build()
         try {
             val row = database.flightDao().getAll().single()
             assertEquals(41L, row.id)
@@ -346,6 +346,35 @@ class AppDatabaseMigrationTest {
             org.junit.Assert.assertFalse(row.materialRemoved)
             assertTrue(database.libraryDao().assets(null).isEmpty())
             assertEquals(0, queryCount(database.openHelper.writableDatabase, "SELECT COUNT(*) FROM library_folders"))
+        } finally { database.close() }
+    }
+
+    @Test fun migrationFromNineKeepsFoldersAssetsAndExistingRecordLinks() = kotlinx.coroutines.runBlocking {
+        val folderId = "11111111-1111-4111-8111-111111111111"
+        val assetId = "22222222-2222-4222-8222-222222222222"
+        createVersionTwoDatabase(version = 9).use { sqlite ->
+            sqlite.execSQL("INSERT INTO library_folders VALUES (?, NULL, 'Keep folder', 1)", arrayOf(folderId))
+            sqlite.execSQL(
+                "INSERT INTO library_assets VALUES (?, ?, 'video', 'keep.mp4', 'Keep video', 'video/mp4', 7, 9000, ?, NULL, 1, 'ready')",
+                arrayOf(assetId, folderId, "a".repeat(64))
+            )
+            sqlite.execSQL(
+                """INSERT INTO flights(id,startTime,endTime,durationSeconds,methodTags,moodNote,createdAt,updatedAt,globalId,materialId,materialName)
+                    VALUES(41,1000,61000,60,'[]','keep',1000,61000,'33333333-3333-4333-8333-333333333333',?,'Keep video')""",
+                arrayOf(assetId)
+            )
+        }
+        val database = Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
+            .addMigrations(AppDatabase.MIGRATION_9_10).build()
+        try {
+            val dao = database.libraryDao()
+            assertEquals(folderId, dao.allFolders().single().id)
+            assertEquals(assetId, dao.allAssets().single().id)
+            assertEquals(assetId, database.flightDao().getAll().single().materialId)
+            org.junit.Assert.assertNull(dao.storageState())
+            val state = com.risediary.app.data.library.LibraryStorageState(libraryId = folderId)
+            dao.setStorageState(state)
+            assertEquals(state, dao.storageState())
         } finally { database.close() }
     }
 
@@ -361,6 +390,7 @@ class AppDatabaseMigrationTest {
                     if (version >= 6) AppDatabase.MIGRATION_5_6.migrate(db)
                     if (version >= 7) AppDatabase.MIGRATION_6_7.migrate(db)
                     if (version >= 8) AppDatabase.MIGRATION_7_8.migrate(db)
+                    if (version >= 9) AppDatabase.MIGRATION_8_9.migrate(db)
                     db.execSQL("CREATE INDEX index_flights_startTime ON flights(startTime)")
                     db.execSQL(
                         "CREATE INDEX index_length_records_recordDate ON length_records(recordDate)"

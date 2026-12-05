@@ -14,6 +14,12 @@ class LibraryTree(val snapshot: LibrarySnapshot) {
     private val assets = snapshot.assets.filter { it.state == "ready" }.associateBy { it.id }
     private val children = snapshot.folders.groupBy { it.parentId }
 
+    fun contains(key: String): Boolean = when {
+        key.startsWith("folder:") -> key.removePrefix("folder:") in folders
+        key.startsWith("asset:") -> key.removePrefix("asset:") in assets
+        else -> false
+    }
+
     fun path(parent: String?): String {
         val names = ArrayList<String>()
         val seen = HashSet<String>()
@@ -28,11 +34,13 @@ class LibraryTree(val snapshot: LibrarySnapshot) {
     fun entries(parent: String?, query: String, sort: LibrarySort): List<LibraryEntry> {
         val term = query.trim()
         val result = ArrayList<LibraryEntry>()
+        val paths = HashMap<String?, String>()
+        fun parentPath(id: String?) = paths.getOrPut(id) { path(id) }
         folders.values.filter { if (term.isEmpty()) it.parentId == parent else it.name.contains(term, true) }.forEach {
-            result.add(LibraryEntry("folder:${it.id}", it.name, it.parentId, path(it.parentId), folder = it))
+            result.add(LibraryEntry("folder:${it.id}", it.name, it.parentId, parentPath(it.parentId), folder = it))
         }
         assets.values.filter { if (term.isEmpty()) it.folderId == parent else it.name.contains(term, true) }.forEach {
-            result.add(LibraryEntry("asset:${it.id}", it.name, it.folderId, path(it.folderId), asset = it))
+            result.add(LibraryEntry("asset:${it.id}", it.name, it.folderId, parentPath(it.folderId), asset = it))
         }
         val byName = compareBy<LibraryEntry> { it.name.lowercase(Locale.ROOT) }.thenBy { it.key }
         val videos = when (sort) {
@@ -47,8 +55,7 @@ class LibraryTree(val snapshot: LibrarySnapshot) {
     fun selection(keys: Set<String>): LibrarySelection {
         require(keys.isNotEmpty()) { "请先选择素材或文件夹" }
         val selectedFolders = keys.filter { it.startsWith("folder:") }.map { it.removePrefix("folder:") }.toSet()
-        require(keys.all { key -> if (key.startsWith("folder:")) folders.containsKey(key.removePrefix("folder:"))
-            else key.startsWith("asset:") && assets.containsKey(key.removePrefix("asset:")) }) { "部分内容已经变化，请重新选择" }
+        require(keys.all(::contains)) { "部分内容已经变化，请重新选择" }
         fun ancestorSelected(parent: String?): Boolean {
             var cursor = parent
             val visited = HashSet<String>()

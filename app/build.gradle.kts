@@ -20,15 +20,17 @@ val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPas
 android {
     namespace = "com.risediary.app"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
         applicationId = "com.risediary.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 147
-        versionName = "2.0.1 Dev13"
+        versionCode = 157
+        versionName = "2.0.1 Dev23"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -111,6 +113,8 @@ dependencies {
     implementation(libs.miuix.preference)
     implementation(libs.miuix.icons)
     implementation(libs.miuix.blur)
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.material)
     implementation(libs.miuix.nav)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.navigationevent.compose)
@@ -129,6 +133,8 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt aggregation inherits KSP dependencies and needs a Kotlin 2.5 metadata reader.
+    ksp(libs.kotlin.metadata.jvm)
     implementation(libs.hilt.navigation.compose)
     implementation(libs.hilt.work)
     ksp(libs.hilt.compiler.androidx)
@@ -148,6 +154,7 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.hilt.android.testing)
     kspAndroidTest(libs.hilt.compiler)
+    kspAndroidTest(libs.kotlin.metadata.jvm)
 
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)

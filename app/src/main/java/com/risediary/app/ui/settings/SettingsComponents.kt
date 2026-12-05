@@ -1,5 +1,11 @@
 package com.risediary.app.ui.settings
 
+import com.risediary.app.ui.theme.LocalRiseDarkTheme
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.rememberUpdatedState
+import com.risediary.app.ui.components.RiseGlassIconButton
 import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
@@ -31,7 +37,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,30 +46,24 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.risediary.app.R
 import com.risediary.app.RiseDiaryApp
 import com.risediary.app.reminder.ReminderConfiguration
-import com.risediary.app.ui.components.LiquidSegmentOption
-import com.risediary.app.ui.components.LiquidSegmentedControl
-import com.risediary.app.ui.components.LiquidSlider
+import com.risediary.app.ui.components.RiseSegmentedControl
 import com.risediary.app.ui.components.LiquidToggle
+import com.risediary.app.ui.components.LiquidSlider
 import com.risediary.app.ui.theme.CardOrange
-import com.risediary.app.ui.theme.LocalRiseDarkTheme
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassTextField as TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.risediary.app.ui.icons.AppIcons
 
@@ -202,7 +201,7 @@ internal fun SettingsEditItem(
                             useLabelAsPlaceholder = true,
                             singleLine = true,
                             trailingIcon = {
-                                IconButton(
+                                RiseGlassIconButton(
                                     onClick = {
                                         onValueChange(text)
                                         editing = false
@@ -234,7 +233,7 @@ internal fun SettingsEditItem(
             }
         }
         if (!editing) {
-            IconButton(onClick = { editing = true }) {
+            RiseGlassIconButton(onClick = { editing = true }) {
                 Icon(
                     imageVector = AppIcons.Edit,
                     contentDescription = stringResource(R.string.action_edit),
@@ -318,44 +317,18 @@ internal fun SettingsSliderItem(
         drawRect(rowSurface)
         drawContent()
     }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .layerBackdrop(rowBackdrop)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingsIcon(icon)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                        fontWeight = FontWeight.Medium,
-                        color = MiuixTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        fontSize = MiuixTheme.textStyles.body2.fontSize,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(48.dp))
+    SettingsChoiceLayout(icon, title, summary = subtitle) { modifier ->
+        Box(modifier.padding(horizontal = 2.dp)) {
+            Box(Modifier.matchParentSize().layerBackdrop(rowBackdrop))
+            LiquidSlider(
+                value = { value },
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                steps = steps,
+                onValueChangeFinished = onValueChangeFinished,
+                backdrop = rowBackdrop
+            )
         }
-        LiquidSlider(
-            value = { value },
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            steps = steps,
-            onValueChangeFinished = onValueChangeFinished,
-            backdrop = rowBackdrop,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = 18.dp, end = 18.dp, bottom = 6.dp)
-        )
     }
 }
 
@@ -368,48 +341,12 @@ internal fun SettingsReminderDaysItem(
     val labels = dayOptions.map { day ->
         stringResource(R.string.settings_inactive_day_option, day)
     }
-    val options = remember(labels) {
-        labels.map { label -> LiquidSegmentOption(label, AppIcons.EventRepeat) }
-    }
-    val rowSurface by rememberUpdatedState(
-        if (LocalRiseDarkTheme.current) Color(0xFF20242B) else Color(0xF7FFFFFF)
-    )
-    val rowBackdrop = rememberLayerBackdrop {
-        drawRect(rowSurface)
-        drawContent()
-    }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .layerBackdrop(rowBackdrop)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingsIcon(AppIcons.EventRepeat)
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = stringResource(R.string.settings_inactive_interval),
-                    fontSize = MiuixTheme.textStyles.headline1.fontSize,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurface
-                )
-            }
-            Spacer(modifier = Modifier.height(52.dp))
-        }
-        LiquidSegmentedControl(
-            options = options,
+    SettingsChoiceLayout(AppIcons.EventRepeat, stringResource(R.string.settings_inactive_interval)) { modifier ->
+        RiseSegmentedControl(
+            options = labels,
             selectedIndex = dayOptions.indexOf(value).coerceAtLeast(0),
             onSelected = { index -> dayOptions.getOrNull(index)?.let(onSelect) },
-            backdrop = rowBackdrop,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            containerHeight = 40.dp,
-            contentPadding = 3.dp,
-            showIcons = false,
-            labelFontSize = 12.sp
+            modifier = modifier
         )
     }
 }

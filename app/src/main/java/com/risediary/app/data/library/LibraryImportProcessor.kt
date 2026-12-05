@@ -10,8 +10,13 @@ import kotlinx.coroutines.withContext
 data class LibraryVideoInfo(val durationMillis: Long?, val mime: String, val coverFrameMillis: Long? = null)
 
 /** Runs on IO. The index only sees complete, verified, video-inspected objects. */
-class LibraryImportProcessor(private val storage: LibraryFileStorage, private val index: LibraryAssetIndex,
-    private val inspect: (File) -> LibraryVideoInfo) {
+internal class LibraryImportProcessor(
+    private val storage: LibraryFileStorage,
+    private val index: LibraryAssetIndex,
+    private val external: DocumentLibraryDirectory? = null,
+    private val inspectExternal: ((DocumentLibraryDirectory, String) -> LibraryVideoInfo)? = null,
+    private val inspect: (File) -> LibraryVideoInfo
+) {
     // The source owns its stream and closes it around the supplied suspend consumer.
     suspend fun importSource(item: LibraryImportItem,
         source: suspend (suspend (InputStream, Long?) -> LibraryImportItem) -> LibraryImportItem,
@@ -28,6 +33,7 @@ class LibraryImportProcessor(private val storage: LibraryFileStorage, private va
         progress: (Long) -> Unit = {}): LibraryImportItem {
         // A process can die after the DB commit and before the task checkpoint.
         index.asset(item.id)?.let { return item.copy(status = "done", detail = it.name) }
+        external?.let { return importExternal(it, item, input, expectedSize, progress) }
         var published = false
         try {
             storage.discardObject(item.id) // only this uncommitted task's owned UUID
@@ -51,6 +57,34 @@ class LibraryImportProcessor(private val storage: LibraryFileStorage, private va
         } finally {
             storage.discardStaging(item.id)
             if (!published) storage.discardObject(item.id)
+        }
+    }
+
+    private suspend fun importExternal(directory: DocumentLibraryDirectory, item: LibraryImportItem,
+        input: InputStream, expectedSize: Long?, progress: (Long) -> Unit): LibraryImportItem {
+        val job = currentCoroutineContext()
+        val path = libraryMediaPath(item.id)
+        var published = false
+        try {
+            var copy: LibraryCopy? = null
+            directory.write(path) { output -> copy = input.libraryDigest({ job.ensureActive() }, output, progress) }
+            val verified = checkNotNull(copy)
+            if (verified.size <= 0 || (expectedSize != null && verified.size != expectedSize) ||
+                libraryFingerprint(directory, path) { job.ensureActive() } != verified)
+                throw java.io.IOException("视频复制不完整，请重试")
+            index.byHash(verified.sha256)?.let { return item.copy(status = "duplicate", detail = index.location(it)) }
+            val info = checkNotNull(inspectExternal)(directory, item.id)
+            job.ensureActive()
+            val name = uniqueLibraryName(item.name, index.names(item.folderId))
+            withContext(NonCancellable) {
+                index.publish(LibraryAsset(item.id, item.folderId, "video", item.name, name, info.mime,
+                    verified.size, info.durationMillis, verified.sha256, info.coverFrameMillis,
+                    System.currentTimeMillis(), "ready"))
+                published = true
+            }
+            return item.copy(status = "done", detail = name)
+        } finally {
+            if (!published) runCatching { removeLibraryObject(directory, item.id) }
         }
     }
 }

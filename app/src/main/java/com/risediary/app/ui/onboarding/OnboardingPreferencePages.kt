@@ -32,7 +32,7 @@ import com.risediary.app.util.PredictionQuantitySettings
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassTextField as TextField
 import top.yukonga.miuix.kmp.basic.RadioButton
 
 @Composable

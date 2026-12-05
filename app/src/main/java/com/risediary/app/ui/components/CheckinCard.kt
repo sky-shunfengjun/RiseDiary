@@ -95,14 +95,14 @@ fun CheckinCard(
             )
             CompactRangeSwitcher(
                 options = listOf(
-                    LiquidSegmentOption(stringResource(R.string.checkin_week), AppIcons.CalendarMonth),
-                    LiquidSegmentOption(stringResource(R.string.checkin_month), AppIcons.CalendarMonth)
+                    stringResource(R.string.checkin_week),
+                    stringResource(R.string.checkin_month)
                 ),
                 selectedIndex = if (showMonth) 1 else 0,
                 onSelected = { showMonth = it == 1 },
                 modifier = Modifier
                     .width(156.dp)
-                    .height(38.dp),
+                    .heightIn(min = 48.dp),
                 controlWidth = 124.dp
             )
         }

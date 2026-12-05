@@ -78,6 +78,9 @@ sealed interface Route : NavKey {
     data object BackupRestore : Route
 
     @Serializable
+    data object LibraryStorage : Route
+
+    @Serializable
     data object LengthHistory : Route
 
     @Serializable

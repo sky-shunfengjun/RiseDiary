@@ -26,16 +26,19 @@ class LibraryCoverManager @Inject constructor(private val storage: LibraryStorag
         check(usage.hold(owner, id)) { "素材正在删除" }
         try {
             check(repository.asset(id)?.state == "ready") { "素材已不可用" }
-            extraction.withLock { currentCoroutineContext().ensureActive(); extractLibraryCover(storage.files.media(id), position) }
+            extraction.withLock { currentCoroutineContext().ensureActive(); storage.openMedia(id).use { extractLibraryCover(position) { reader -> reader.setDataSource(it.fileDescriptor) } } }
         } finally { usage.release(owner) }
     }
     suspend fun save(id: String, frame: LibraryCoverFrame) = repository.saveCover(id, if (frame.automatic) null else frame.positionMillis, frame.jpeg)
 }
 
-internal fun extractLibraryCover(file: File, position: Long?): LibraryCoverFrame {
+internal fun extractLibraryCover(file: File, position: Long?): LibraryCoverFrame =
+    extractLibraryCover(position) { it.setDataSource(file.absolutePath) }
+
+private fun extractLibraryCover(position: Long?, source: (MediaMetadataRetriever) -> Unit): LibraryCoverFrame {
     val reader = MediaMetadataRetriever()
     try {
-        reader.setDataSource(file.absolutePath)
+        source(reader)
         val duration = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
         val at = (position ?: minOf(1000L, duration / 10)).coerceIn(0L, (duration - 1L).coerceAtLeast(0L)).coerceAtMost(Long.MAX_VALUE / 1000L)
         val bitmap = reader.getScaledFrameAtTime(at * 1000L,

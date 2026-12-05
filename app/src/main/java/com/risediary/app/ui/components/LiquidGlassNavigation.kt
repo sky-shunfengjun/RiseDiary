@@ -1,20 +1,14 @@
 package com.risediary.app.ui.components
 
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -30,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -45,17 +38,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceAtMost
-import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
@@ -78,8 +67,6 @@ private data class BottomTab(
     val icon: ImageVector,
     val filledIcon: ImageVector
 )
-
-data class LiquidSegmentOption(val label: String, val icon: ImageVector)
 
 @Composable
 fun LiquidGlassBottomBar(
@@ -154,72 +141,6 @@ fun LiquidGlassBottomBar(
             backgroundCapture = flightContrast.capture
         ) {
             Icon(AppIcons.FlightTakeoff, stringResource(R.string.bottom_tab_start_flight), tint = flightContrast.colors.single(), modifier = Modifier.size(28.dp))
-        }
-    }
-}
-
-@Composable
-fun LiquidSegmentedControl(
-    options: List<LiquidSegmentOption>,
-    selectedIndex: Int,
-    onSelected: (Int) -> Unit,
-    backdrop: Backdrop,
-    modifier: Modifier = Modifier,
-    containerHeight: Dp = 64.dp,
-    contentPadding: Dp = 4.dp,
-    showIcons: Boolean = true,
-    labelFontSize: androidx.compose.ui.unit.TextUnit = 13.sp,
-    showSelectionShadow: Boolean = true,
-    inlineIcon: Boolean = false,
-) {
-    if (options.isEmpty()) return
-    var visualSelectedIndex by rememberSaveable(options.size) { mutableIntStateOf(selectedIndex.fastCoerceIn(0, options.lastIndex)) }
-    var pendingIndex by remember { mutableStateOf<Int?>(null) }
-    val currentOnSelected by rememberUpdatedState(onSelected)
-    val contentColor = if (LocalRiseDarkTheme.current) Color.White else Color.Black
-    LaunchedEffect(selectedIndex, options.size) { visualSelectedIndex = selectedIndex.fastCoerceIn(0, options.lastIndex) }
-    LaunchedEffect(pendingIndex) {
-        val index = pendingIndex ?: return@LaunchedEffect
-        withFrameNanos {}
-        currentOnSelected(index)
-        if (pendingIndex == index) pendingIndex = null
-    }
-    val select: (Int) -> Unit = { index ->
-        if (index != visualSelectedIndex && index in options.indices) {
-            visualSelectedIndex = index
-            pendingIndex = index
-        }
-    }
-    LiquidBottomTabs(
-        { visualSelectedIndex }, select, backdrop, options.size, modifier.selectableGroup(),
-        containerHeight, contentPadding, showSelectionShadow
-    ) {
-        options.forEachIndexed { index, option ->
-            LiquidBottomTab({ select(index) }, Modifier.semantics { selected = index == visualSelectedIndex }) {
-                val label: @Composable () -> Unit = {
-                    if (showIcons) {
-                        Icon(
-                            painter = rememberVectorPainter(option.icon),
-                            contentDescription = null,
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(20.dp).graphicsLayer(colorFilter = ColorFilter.tint(contentColor))
-                        )
-                    }
-                    BasicText(
-                        option.label,
-                        style = TextStyle(
-                            contentColor,
-                            labelFontSize,
-                            fontWeight = if (index == visualSelectedIndex) FontWeight.SemiBold else FontWeight.Normal
-                        )
-                    )
-                }
-                if (inlineIcon) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { label() }
-                } else {
-                    label()
-                }
-            }
         }
     }
 }
@@ -317,61 +238,4 @@ internal fun LiquidGlassButton(
         verticalAlignment = Alignment.CenterVertically,
         content = content
     )
-}
-
-/**
- * Compact two/three-option liquid-glass range switcher used inside card
- * headers. The outer box is sized to the compact control height while the
- * internal capture reserve stays tall enough for the press expansion, so
- * the glass pill never gets cut off at the control boundary.
- */
-@Composable
-fun CompactRangeSwitcher(
-    options: List<LiquidSegmentOption>,
-    selectedIndex: Int,
-    onSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    controlWidth: Dp = 124.dp,
-    containerHeight: Dp = 38.dp,
-) {
-    val trackColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.035f)
-    val currentTrackColor by rememberUpdatedState(trackColor)
-    val backdrop = rememberLayerBackdrop { drawContent() }
-    Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .requiredHeight(70.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(backdrop)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .width(controlWidth)
-                        .height(containerHeight)
-                        .clip(ContinuousCapsule)
-                        .background(currentTrackColor)
-                )
-            }
-            LiquidSegmentedControl(
-                options = options,
-                selectedIndex = selectedIndex,
-                onSelected = onSelected,
-                backdrop = backdrop,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(controlWidth),
-                containerHeight = containerHeight,
-                contentPadding = 3.dp,
-                showIcons = false,
-                labelFontSize = 12.sp,
-                showSelectionShadow = false
-            )
-        }
-    }
 }

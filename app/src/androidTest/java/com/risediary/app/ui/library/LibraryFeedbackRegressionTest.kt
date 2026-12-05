@@ -1,6 +1,7 @@
 package com.risediary.app.ui.library
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -26,9 +27,9 @@ class LibraryFeedbackRegressionTest {
                 val state = LibraryBrowserState(folderId = "folder", loading = false,
                     snapshot = LibrarySnapshot(folders = listOf(LibraryFolder("folder", null, name, 1))))
                 Box(Modifier.width(320.dp).height(600.dp)) {
-                    LibraryPageLayout(state, true, {}, toolbar = {
-                        LibraryToolbar(state, {}, {}, {}, {}, {})
-                    }) { _, _, _ -> }
+                    LibraryToolbarHost(state, {}, {}, {}, {}, {}) { toolbar ->
+                        LibraryPageLayout(state, true, {}, toolbar = toolbar) { _, _, _ -> }
+                    }
                 }
             }
         }
@@ -50,6 +51,42 @@ class LibraryFeedbackRegressionTest {
         }
         compose.onNodeWithText("此文件夹暂无素材").assertIsDisplayed()
         compose.onNodeWithText("导入视频").assertDoesNotExist()
+    }
+
+    @Test fun changingViewAndSortKeepsTheGridStateAndTheCurrentItemActions() {
+        val entries = listOf("甲文件夹", "乙文件夹", "丙文件夹").mapIndexed { index, name ->
+            val folder = LibraryFolder(index.toString(), null, name, 1L)
+            LibraryEntry("folder:$index", name, null, "素材库", folder = folder)
+        }
+        var state by mutableStateOf(LibraryBrowserState(loading = false, entries = entries))
+        var visibleGrid: LazyGridState? = null
+        var opened: String? = null
+        compose.setContent {
+            RiseDiaryTheme {
+                Box(Modifier.width(350.dp).height(600.dp)) {
+                    LibraryPageLayout(state, false, {}, toolbar = {}) { grid, header, _ ->
+                        SideEffect { visibleGrid = grid }
+                        LibraryBrowserContent(
+                            state, LibraryTransferState(), grid, header, {}, {}, {}, {}, {}, {}, {},
+                            onClick = { opened = it.key }, onSelect = {}, onRename = {}, onMove = {}, onDelete = {},
+                            bottomSpacing = 0.dp
+                        )
+                    }
+                }
+            }
+        }
+        val first = compose.onNodeWithContentDescription(entries.first().name)
+        val last = compose.onNodeWithContentDescription(entries.last().name)
+        val originalGrid = compose.runOnIdle { requireNotNull(visibleGrid) }
+        compose.runOnIdle { state = state.copy(view = LibraryViewMode.LIST) }
+        assertTrue(first.fetchSemanticsNode().boundsInRoot.top < last.fetchSemanticsNode().boundsInRoot.top)
+        compose.runOnIdle { state = state.copy(entries = entries.reversed(), sort = LibrarySort.DURATION) }
+        assertTrue(last.fetchSemanticsNode().boundsInRoot.top < first.fetchSemanticsNode().boundsInRoot.top)
+        last.performTouchInput { click() }
+        compose.runOnIdle {
+            assertSame(originalGrid, visibleGrid)
+            assertEquals(entries.last().key, opened)
+        }
     }
 
     @Test fun delayedQueryResultsDoNotReplaceTypingOrMoveCursorToStart() {

@@ -1,5 +1,6 @@
 package com.risediary.app.ui.length
 
+import com.risediary.app.ui.components.RiseGlassIconButton
 import com.risediary.app.ui.components.RiseDialogAction
 import com.risediary.app.ui.components.DialogActionTone
 
@@ -43,10 +44,10 @@ import com.risediary.app.ui.navigation3.LocalNavigator
 import com.risediary.app.ui.navigation3.Route
 import com.risediary.app.data.entity.LengthRecord
 import com.risediary.app.data.DataMaintenanceGate
-import com.risediary.app.ui.components.LiquidAddButton
 import com.risediary.app.ui.components.InlineStatusContent
 import com.risediary.app.ui.components.LiquidAlertDialog
 import com.risediary.app.ui.components.LengthTrendChart
+import com.risediary.app.ui.components.RiseEmptyState
 import com.risediary.app.ui.components.SecondaryPageScaffold
 import com.risediary.app.ui.theme.CardBlue
 import com.risediary.app.ui.theme.CardGreen
@@ -59,8 +60,8 @@ import com.risediary.app.ui.components.LocalCalendarEnvironment
 import java.text.SimpleDateFormat
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -91,7 +92,7 @@ fun LengthHistoryScreen(
         onBack = { navigator.pop() },
         topBarActionsWidth = 48.dp,
         actions = {
-            top.yukonga.miuix.kmp.basic.IconButton(onClick = {
+            RiseGlassIconButton(onClick = {
                     if (!viewModel.busy.value && viewModel.maintenanceState.value == DataMaintenanceGate.State.IDLE) {
                         viewModel.clearError()
                         editorRecord = null
@@ -121,23 +122,23 @@ fun LengthHistoryScreen(
             }
             if (records.isEmpty() && error == null) {
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 24.dp),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                stringResource(R.string.length_empty),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            )
+                        if (loading) {
+                            CircularProgressIndicator()
+                        } else {
+                            RiseEmptyState(stringResource(R.string.length_empty))
                             com.risediary.app.ui.components.RiseDialogActionButton(
-                                RiseDialogAction(text = stringResource(R.string.length_add_first), onClick = {
-                                    editorRecord = null
-                                    showEditor = true
-                                },
-                                    tone = DialogActionTone.Normal, enabled = writeEnabled), emphasized = true
+                                RiseDialogAction(
+                                    text = stringResource(R.string.length_add_first),
+                                    onClick = { editorRecord = null; showEditor = true },
+                                    tone = DialogActionTone.Normal,
+                                    enabled = writeEnabled
+                                ),
+                                emphasized = true
                             )
                         }
                     }
@@ -349,10 +350,10 @@ private fun LengthRecordCard(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
-            IconButton(onClick = onEdit, enabled = enabled) {
+            RiseGlassIconButton(onClick = onEdit, enabled = enabled, modifier = Modifier.size(48.dp)) {
                 Icon(AppIcons.Edit, contentDescription = stringResource(R.string.action_edit))
             }
-            IconButton(onClick = onDelete, enabled = enabled) {
+            RiseGlassIconButton(onClick = onDelete, enabled = enabled, modifier = Modifier.size(48.dp)) {
                 Icon(
                     AppIcons.Delete,
                     contentDescription = stringResource(R.string.action_delete),

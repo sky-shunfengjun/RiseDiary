@@ -47,16 +47,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.capsule.ContinuousCapsule
 import com.risediary.app.R
-import com.risediary.app.ui.components.LiquidSegmentOption
-import com.risediary.app.ui.components.LiquidSegmentedControl
+import com.risediary.app.ui.components.RiseSegmentedControl
 import com.risediary.app.ui.components.LiquidSlider
 import com.risediary.app.ui.theme.LocalRiseDarkTheme
 import com.risediary.app.util.PredictionQuantitySettings
@@ -188,40 +184,15 @@ internal fun VolumeModeSelector(
     useEstimatedMode: Boolean,
     onSelectEstimatedMode: (Boolean) -> Unit
 ) {
-    val backdrop = rememberLayerBackdrop()
-    val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val labels = listOf(stringResource(R.string.form_volume_mode_estimated), stringResource(R.string.form_volume_mode_ml))
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val textWidth = (constraints.maxWidth / 2 - with(density) { 44.dp.roundToPx() }).coerceAtLeast(1)
-        val textHeight = labels.maxOf { label ->
-            measurer.measure(label, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                constraints = Constraints(maxWidth = textWidth)).size.height
-        }
-        val controlHeight = maxOf(48.dp, with(density) { textHeight.toDp() } + 12.dp)
-        Box(modifier = Modifier.fillMaxWidth().height(controlHeight + 16.dp)) {
-            Box(modifier = Modifier.matchParentSize().layerBackdrop(backdrop)) {
-                Box(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 4.dp)
-                    .height(controlHeight).clip(ContinuousCapsule)
-                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.035f)))
-            }
-            LiquidSegmentedControl(
-                options = listOf(
-                    LiquidSegmentOption(labels[0], AppIcons.WaterDrop),
-                    LiquidSegmentOption(labels[1], AppIcons.Numbers)
-                ),
-                selectedIndex = if (useEstimatedMode) 0 else 1,
-                onSelected = { onSelectEstimatedMode(it == 0) },
-                backdrop = backdrop,
-                modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 4.dp),
-                containerHeight = controlHeight,
-                contentPadding = 3.dp,
-                showIcons = true,
-                labelFontSize = 13.sp,
-                inlineIcon = true
-            )
-        }
-    }
+    RiseSegmentedControl(
+        options = listOf(stringResource(R.string.form_volume_mode_estimated), stringResource(R.string.form_volume_mode_ml)),
+        selectedIndex = if (useEstimatedMode) 0 else 1,
+        onSelected = { onSelectEstimatedMode(it == 0) },
+        modifier = Modifier.fillMaxWidth(),
+        containerHeight = 48.dp,
+        labelFontSize = 13.sp,
+        icons = listOf(AppIcons.WaterDrop, AppIcons.Numbers)
+    )
 }
 
 /** Only the selected branch remains interactive while the previous content fades out. */

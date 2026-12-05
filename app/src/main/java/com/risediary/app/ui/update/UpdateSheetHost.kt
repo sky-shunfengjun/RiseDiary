@@ -81,14 +81,14 @@ import com.risediary.app.ui.icons.AppIcons
 import com.risediary.app.update.*
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.OverlaySpinnerPreference
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Text
@@ -199,12 +199,19 @@ fun UpdateSheetHost(
     val dismissSheet: () -> Unit = { if (developer) viewModel.dismissDeveloper() else viewModel.dismiss() }
     var channelExpanded by remember { mutableStateOf(false) }
     SideEffect {
-        if (show) nativeDismissed = false
         presentation?.updateVisibility(show)
+        if (!show && nativeDismissed && presentation?.retained == true) {
+            presentation.finishDismiss()
+        }
         if (!active) presentation?.clearBackPreview()
         if (!show || (!developer && !ui.settingsPage)) channelExpanded = false
     }
     DisposableEffect(presentation) { onDispose { presentation?.reset() } }
+
+    // Miuix Scaffold participates in pointer hit-testing even with no visible overlay.
+    // Keep the full-screen host only while the sheet is showing or finishing a real exit.
+    if (!show && nativeDismissed) return
+
     var sheetWindowBounds by remember { mutableStateOf<Rect?>(null) }
     var hostWindowOffset by remember { mutableStateOf(Offset.Zero) }
     // Nested overlays keep their own outside-tap dismissal; only the sheet itself is protected.
@@ -273,6 +280,9 @@ fun UpdateSheetHost(
                     }
                 },
             ) {
+                // Mark the sheet once its overlay content exists. A show request cancelled before
+                // that point has no native exit callback to wait for.
+                SideEffect { if (show) nativeDismissed = false }
                 // Observe the shared dispatcher without registering another consuming back handler.
                 ObserveUpdateSheetBack(presentation,
                     closesSheet = show && (developer || !ui.settingsPage) && !channelExpanded && !ui.confirmCancel && !ui.developer.confirmReset)

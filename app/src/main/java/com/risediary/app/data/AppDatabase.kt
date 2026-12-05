@@ -15,8 +15,9 @@ import com.risediary.app.data.entity.Tag
 
 @Database(
     entities = [Flight::class, LengthRecord::class, Tag::class, Achievement::class, com.risediary.app.data.draft.RecordDraftEntity::class,
-        com.risediary.app.data.library.LibraryFolder::class, com.risediary.app.data.library.LibraryAsset::class],
-    version = 9,
+        com.risediary.app.data.library.LibraryFolder::class, com.risediary.app.data.library.LibraryAsset::class,
+        com.risediary.app.data.library.LibraryStorageState::class],
+    version = 10,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -29,6 +30,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun achievementDao(): AchievementDao
 
     companion object {
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS library_storage (slot INTEGER NOT NULL PRIMARY KEY, libraryId TEXT NOT NULL, tree TEXT, document TEXT, label TEXT, revision INTEGER NOT NULL)")
+            }
+        }
         val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE flights ADD COLUMN materialId TEXT DEFAULT NULL")

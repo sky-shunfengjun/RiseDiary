@@ -198,6 +198,7 @@ internal fun LiquidBottomTabs(
     contentPadding: Dp = 4.dp,
     showSelectionShadow: Boolean = true,
     backgroundCapture: GraphicsLayer? = null,
+    selectionDragEnabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
     val isLightTheme = !LocalRiseDarkTheme.current
@@ -488,7 +489,7 @@ internal fun LiquidBottomTabs(
                         }
                 }
                 .then(interactiveHighlight.gestureModifier)
-                .then(dampedDragAnimation.modifier)
+                .then(if (selectionDragEnabled) dampedDragAnimation.modifier else Modifier)
                 .drawBackdrop(
                     backdrop = combinedSelectionBackdrop,
                     shape = { ContinuousCapsule },

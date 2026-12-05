@@ -1,7 +1,13 @@
 package com.risediary.app.ui.update
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +55,31 @@ class UpdateSheetHostTest {
         override val scaleFactor = 1f
     })
     private class Owner(override val navigationEventDispatcher: NavigationEventDispatcher) : NavigationEventDispatcherOwner
+
+    @Test fun unopenedUpdateHostAllowsTapsAndSwipesOnThePageBelow() {
+        val vm = UpdateViewModel(ReleaseSource { release }, Prefs(), Downloads())
+        var taps = 0
+        lateinit var pageScroll: ScrollState
+        compose.setContent {
+            val scroll = rememberScrollState()
+            SideEffect { pageScroll = scroll }
+            RiseDiaryTheme {
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().testTag("underlying_page").verticalScroll(scroll)) {
+                        Text("首页按钮", Modifier.clickable { taps++ })
+                        Spacer(Modifier.height(2_000.dp))
+                    }
+                    UpdateSheetHost(vm, false)
+                    MiuixPopupUtils.MiuixPopupHost()
+                }
+            }
+        }
+
+        compose.onNodeWithText("首页按钮").performTouchInput { click() }
+        compose.runOnIdle { assertEquals(1, taps) }
+        compose.onNodeWithTag("underlying_page").performTouchInput { swipeUp() }
+        compose.runOnIdle { assertTrue("The underlying page should receive swipes", pageScroll.value > 0) }
+    }
 
     @Test fun popupHostUsesUpdateTypographyAndReleasesUnderlyingTouches() = verifyPopupTypography("light", 1f)
 

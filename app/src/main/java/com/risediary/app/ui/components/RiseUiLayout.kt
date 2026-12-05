@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
@@ -42,7 +43,7 @@ fun RisePreferenceGroup(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, Modifier.padding(start = RiseUiSpacing.Content),
+        Text(title, Modifier.padding(start = RiseUiSpacing.Content).semantics { heading() },
             style = MiuixTheme.textStyles.body2, fontWeight = FontWeight.SemiBold,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer)) {

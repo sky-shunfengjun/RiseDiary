@@ -1,5 +1,6 @@
 package com.risediary.app.ui.settings
 
+import com.risediary.app.ui.components.RiseGlassIconButton
 import com.risediary.app.ui.components.rememberTopBlurProgress
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
@@ -22,10 +23,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.risediary.app.R
 import com.risediary.app.data.DataMaintenanceBusyException
@@ -36,9 +38,7 @@ import com.risediary.app.ui.navigation3.Route
 import com.risediary.app.ui.components.SecondaryPageScaffold
 import com.risediary.app.ui.components.reorderByDragOffset
 import com.risediary.app.ui.theme.RiseCard
-import com.risediary.app.ui.theme.backgroundBrush
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -160,6 +160,21 @@ private fun CardOrderList(
         ) { index, cardId ->
             val isDragged = cardId == draggedCardId
             val isVisible = vm.visibility[cardId] ?: true
+            val labelRes = vm.getLabelRes(cardId)
+            val cardLabel = if (labelRes != 0) stringResource(labelRes) else cardId
+            val moveUp = stringResource(R.string.card_order_move_up)
+            val moveDown = stringResource(R.string.card_order_move_down)
+            fun moveCardBy(offset: Int): Boolean {
+                val currentIndex = vm.orderedIds.indexOf(cardId)
+                val nextIndex = currentIndex + offset
+                if (currentIndex < 0 || nextIndex !in vm.orderedIds.indices) return false
+                vm.move(currentIndex, nextIndex)
+                return true
+            }
+            val visibilityAction = stringResource(
+                if (isVisible) R.string.card_order_hide_named else R.string.card_order_show_named,
+                cardLabel
+            )
             val placementModifier =
                 if (isDragged) Modifier else Modifier.animateItem()
 
@@ -184,16 +199,23 @@ private fun CardOrderList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .background(
-                                MiuixTheme.colorScheme.primary.copy(alpha = 0.09f),
-                                CircleShape
-                            )
+                            .size(48.dp)
+                            .semantics(mergeDescendants = true) {
+                                customActions = buildList {
+                                    if (index > 0) {
+                                        add(CustomAccessibilityAction(moveUp) { moveCardBy(-1) })
+                                    }
+                                    if (index < vm.orderedIds.lastIndex) {
+                                        add(CustomAccessibilityAction(moveDown) { moveCardBy(1) })
+                                    }
+                                }
+                            }
                             .pointerInput(cardId) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
@@ -216,18 +238,24 @@ private fun CardOrderList(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            AppIcons.DragHandle,
-                            contentDescription = stringResource(R.string.cd_drag_reorder),
-                            tint = MiuixTheme.colorScheme.primary
-                        )
+                        Box(
+                            modifier = Modifier.size(40.dp).background(
+                                MiuixTheme.colorScheme.primary.copy(alpha = 0.09f), CircleShape
+                            ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                AppIcons.DragHandle,
+                                contentDescription = stringResource(R.string.card_order_reorder_named, cardLabel),
+                                tint = MiuixTheme.colorScheme.primary
+                            )
+                        }
                     }
 
-                    Spacer(modifier = Modifier.width(12.dp))
 
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(28.dp)
                             .background(
                                 MiuixTheme.colorScheme.onSurface.copy(alpha = 0.055f),
                                 CircleShape
@@ -236,16 +264,14 @@ private fun CardOrderList(
                     ) {
                         Text(
                             "${index + 1}",
-                            fontSize = MiuixTheme.textStyles.headline2.fontSize,
+                            style = MiuixTheme.textStyles.footnote1,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        val labelRes = vm.getLabelRes(cardId)
                         Text(
-                            if (labelRes != 0) stringResource(labelRes) else cardId,
-                            fontSize = MiuixTheme.textStyles.title4.fontSize,
+                            cardLabel,
+                            style = MiuixTheme.textStyles.body1,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -259,14 +285,10 @@ private fun CardOrderList(
                         )
                     }
 
-                    IconButton(onClick = { vm.toggleVisible(cardId) }) {
+                    RiseGlassIconButton(onClick = { vm.toggleVisible(cardId) }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             if (isVisible) AppIcons.Visibility else AppIcons.VisibilityOff,
-                            contentDescription = if (isVisible) {
-                                stringResource(R.string.action_show)
-                            } else {
-                                stringResource(R.string.action_hide)
-                            },
+                            contentDescription = visibilityAction,
                             tint = if (isVisible) {
                                 MiuixTheme.colorScheme.primary
                             } else {

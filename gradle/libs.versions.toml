@@ -1,13 +1,13 @@
 [versions]
-agp = "9.1.0"
-kotlin = "2.4.20"
-ksp = "2.3.11"
+agp = "9.4.1"
+kotlin = "2.5.0"
+ksp = "2.3.15"
 hilt = "2.60.1"
 compose-bom = "2026.09.00"
-miuix = "0.9.4"
+miuix = "0.9.5-rc04"
 media3 = "1.11.1"
 markdown = "0.35.0"
-serialization = "1.11.0"
+serialization = "1.13.0"
 backdrop = "2.0.1"
 capsule = "2.1.1"
 activity-compose = "1.13.0"
@@ -45,15 +45,18 @@ backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 capsule = { module = "io.github.kyant0:capsule", version.ref = "capsule" }
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
-miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons-android", version.ref = "miuix" }
+miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuix" }
+miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass-android", version.ref = "miuix" }
+miuix-material = { module = "top.yukonga.miuix.kmp:miuix-material-android", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav-android", version.ref = "miuix" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation-compose" }
-navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version = "1.1.2" }
+navigationevent-compose = { module = "androidx.navigationevent:navigationevent-compose", version = "1.2.0" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }

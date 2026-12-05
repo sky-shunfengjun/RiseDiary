@@ -31,6 +31,11 @@ data class LibraryBrowserState(
 )
 private data class BrowserLocation(val folderId: String?, val searching: Boolean = false, val query: String = "", val limit: Int = 100,
     val selected: Set<String> = emptySet(), val depth: Int = 0, val searchLimit: Int = 100)
+private data class BrowserCatalog(
+    val tree: LibraryTree,
+    val recommendation: LibraryAsset?,
+    val recommendationError: String? = null
+)
 private data class BrowserOperation(val busy: Boolean = false, val error: String? = null, val cleanupPending: Int = 0)
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,7 +43,7 @@ private data class BrowserOperation(val busy: Boolean = false, val error: String
 class LibraryViewModel @Inject constructor(private val repository: LibraryRepository,
     private val preferences: UserPreferences, private val saved: SavedStateHandle,
     val transfers: LibraryTransferManager, @ApplicationContext private val context: Context,
-    private val recommender: LibraryRecommender) : ViewModel() {
+    private val recommender: LibraryRecommender, private val relocation: LibraryRelocation) : ViewModel() {
     private val location = MutableStateFlow(BrowserLocation(null))
     private var folderHistory: LibraryFolderHistory? = null
     private val operation = MutableStateFlow(BrowserOperation())
@@ -60,32 +65,57 @@ class LibraryViewModel @Inject constructor(private val repository: LibraryReposi
             kotlinx.coroutines.delay(untilMidnight.coerceIn(1L, 60_000L))
         }
     }.distinctUntilChanged()
-    val state = combine(content, location, preferences.libraryView, preferences.librarySort, repository.catalogError) { snapshot, where, view, sort, catalogError ->
+    private val catalog = combine(content, localDay) { snapshot, day ->
         withContext(Dispatchers.Default) {
-            val folder = where.folderId
             val tree = LibraryTree(snapshot)
+            try {
+                BrowserCatalog(tree, recommender.pick(day, snapshot.assets))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                BrowserCatalog(tree, null, "每日推荐暂时无法读取，请重试")
+            }
+        }
+    }
+    private val listing = combine(
+        catalog, location, preferences.librarySort.distinctUntilChanged(), repository.catalogError
+    ) { catalog, where, sort, catalogError ->
+        withContext(Dispatchers.Default) {
+            val tree = catalog.tree
+            val snapshot = tree.snapshot
+            val folder = where.folderId
             val all = tree.entries(folder, "", sort)
             val results = if (where.query.isBlank()) emptyList() else tree.entries(null, where.query, sort)
-            val existing = snapshot.assets.filter { it.state == "ready" }.map { "asset:${it.id}" }.toSet() + snapshot.folders.map { "folder:${it.id}" }
-            LibraryBrowserState(snapshot, all.take(where.limit), folder, tree.path(folder), where.searching, where.query, view, sort,
-                where.selected.intersect(existing), loading = false, hasMore = all.size > where.limit, error = catalogError,
-                folderDepth = where.depth, searchEntries = results.take(where.searchLimit), searchHasMore = results.size > where.searchLimit)
+            val selected = where.selected.filterTo(linkedSetOf(), tree::contains)
+            LibraryBrowserState(
+                snapshot = snapshot, entries = all.take(where.limit), folderId = folder, path = tree.path(folder),
+                searching = where.searching, query = where.query, sort = sort, selected = selected,
+                loading = false, hasMore = all.size > where.limit, error = catalogError, folderDepth = where.depth,
+                searchEntries = results.take(where.searchLimit), searchHasMore = results.size > where.searchLimit,
+                recommendation = catalog.recommendation, recommendationError = catalog.recommendationError
+            )
         }
-    }.combine(localDay) { browser, day ->
-        try { browser.copy(recommendation = recommender.pick(day, browser.snapshot.assets)) }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { browser.copy(recommendationError = "每日推荐暂时无法读取，请重试") }
-    }.combine(repository.coverRevision) { browser, revision -> browser.copy(coverRevision = revision) }
-    .combine(operation) { state, op -> state.copy(busy = op.busy, error = op.error ?: state.error, cleanupPending = op.cleanupPending) }
+    }
+    val state = listing.combine(preferences.libraryView.distinctUntilChanged()) { browser, view -> browser.copy(view = view) }
+        .combine(repository.coverRevision) { browser, revision -> browser.copy(coverRevision = revision) }
+        .combine(operation) { state, op -> state.copy(busy = op.busy, error = op.error ?: state.error, cleanupPending = op.cleanupPending) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), LibraryBrowserState())
 
     init {
         viewModelScope.launch {
-            try { transfers.refresh(); retryCleanupNow() }
+            try {
+                transfers.refresh()
+                relocation.refresh()
+                retryCleanupNow()
+                if (relocation.state.value.location.external && relocation.state.value.available)
+                    repository.recoverCatalog()
+            }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { showError("素材库任务读取失败，请重试") }
         }
     }
+    internal val storageStatus = relocation.state
+    internal fun refreshStorage() { viewModelScope.launch { relocation.refresh() } }
     fun more() { location.update { it.copy(limit = it.limit + 100) } }
     fun startFolderSession(root: String) {
         if (folderHistory != null) return
@@ -132,8 +162,8 @@ class LibraryViewModel @Inject constructor(private val repository: LibraryReposi
     }
     fun toggle(key: String) { location.update { it.copy(selected = if (key in it.selected) it.selected - key else it.selected + key) } }
     fun clearSelection() { location.update { it.copy(selected = emptySet()) } }
-    fun view(value: LibraryViewMode) = action { preferences.setLibraryView(value) }
-    fun sort(value: LibrarySort) = action { preferences.setLibrarySort(value) }
+    fun view(value: LibraryViewMode) = action(markBusy = false) { preferences.setLibraryView(value) }
+    fun sort(value: LibrarySort) = action(markBusy = false) { preferences.setLibrarySort(value) }
     fun createFolder(name: String, done: () -> Unit) = action { repository.createFolder(state.value.folderId, name); done() }
     fun rename(key: String, name: String, done: () -> Unit) = action { repository.rename(key, name); done() }
     fun move(keys: Set<String>, target: String?, done: () -> Unit) = action { repository.move(keys, target); clearSelection(); done() }
@@ -148,7 +178,7 @@ class LibraryViewModel @Inject constructor(private val repository: LibraryReposi
         val count = repository.retryCleanup()
         operation.update { it.copy(cleanupPending = count) }
     }
-    fun retryRead() = action { repository.writeCatalog(); refresh.value++; retryCleanupNow() }
+    fun retryRead() = action { repository.recoverCatalog(); refresh.value++; retryCleanupNow() }
     fun clearError() { operation.update { it.copy(error = null) } }
     fun refreshRecommendation() { refresh.value++ }
     fun import(uris: List<Uri>, folder: String? = state.value.folderId) = action {
@@ -156,14 +186,14 @@ class LibraryViewModel @Inject constructor(private val repository: LibraryReposi
     }
     fun retryTransfer() = action { startService() }
     fun dismissTransfer(discardPending: Boolean = false) = action { transfers.dismissResult(discardPending) }
-    private fun action(block: suspend () -> Unit) {
+    private fun action(markBusy: Boolean = true, block: suspend () -> Unit) {
         if (operation.value.busy) return
-        operation.update { it.copy(busy = true, error = null) }
+        operation.update { it.copy(busy = markBusy, error = null) }
         viewModelScope.launch {
             try { block() }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { showError(e.message ?: "操作未完成，请重试") }
-            finally { operation.update { it.copy(busy = false) } }
+            finally { if (markBusy) operation.update { it.copy(busy = false) } }
         }
     }
     private fun startService() { ContextCompat.startForegroundService(context, Intent(context, LibraryTransferService::class.java)) }

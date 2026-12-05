@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,7 +76,7 @@ fun AchievementWallScreen(
     ) { innerPadding ->
         LazyVerticalGrid(
             state = listState,
-            columns = GridCells.Fixed(2),
+            columns = achievementWallGridCells(LocalDensity.current.fontScale),
             modifier = Modifier
                 .fillMaxSize()
                 .scrollEndHaptic()
@@ -88,7 +89,7 @@ fun AchievementWallScreen(
             if (readFailed) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 com.risediary.app.ui.components.DataReadError(vm::retryRead, "成就读取失败，已显示的状态已保留")
             }
-            items(vm.allDefinitions) { def ->
+            items(vm.allDefinitions, key = AchievementDef::key) { def ->
                 val isUnlocked = def.key in unlockedKeys
                 val achievement = unlockedMap[def.key]
                 val prog = progress[def.key]
@@ -126,7 +127,6 @@ private fun AchievementCard(
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 24.dp,
         colors = CardDefaults.defaultColors(
             color = if (isUnlocked) accentColor.copy(alpha = 0.12f)
             else MiuixTheme.colorScheme.surfaceContainer
@@ -172,8 +172,7 @@ private fun AchievementCard(
                 text = stringResource(def.descriptionRes),
                 fontSize = MiuixTheme.textStyles.footnote1.fontSize,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                textAlign = TextAlign.Center,
-                maxLines = 4
+                textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -183,8 +182,9 @@ private fun AchievementCard(
                 val dateStr = dateFormat.format(Date(unlockedDate))
                 Text(
                     text = stringResource(R.string.achievement_unlocked_on, dateStr),
-                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
-                    color = accentColor,
+                    style = MiuixTheme.textStyles.footnote1,
+                    textAlign = TextAlign.Center,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     fontWeight = FontWeight.Medium
                 )
             } else if (progress != null) {
@@ -201,10 +201,13 @@ private fun AchievementCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "${(progress * 100).toInt()}%",
-                    fontSize = MiuixTheme.textStyles.footnote1.fontSize,
-                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                 )
             }
         }
     }
 }
+
+internal fun achievementWallGridCells(fontScale: Float): GridCells =
+    GridCells.Adaptive(144.dp * fontScale.coerceAtLeast(1f))

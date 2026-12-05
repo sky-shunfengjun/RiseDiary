@@ -29,9 +29,9 @@ import top.yukonga.miuix.kmp.nav.core.NavCornerClipMode
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.risediary.app.R
 import com.risediary.app.ui.about.AboutScreen
 import com.risediary.app.ui.about.ThirdPartyLibsScreen
@@ -526,6 +526,7 @@ private fun MainAppContent(
                                         pageEntry<Route.About>(navigationMotion) { AboutScreen(updateViewModel = updateViewModel) }
                                         pageEntry<Route.ThirdPartyLibs>(navigationMotion) { ThirdPartyLibsScreen() }
                                         pageEntry<Route.CardOrder>(navigationMotion) { CardOrderScreen() }
+                                        pageEntry<Route.LibraryStorage>(navigationMotion) { com.risediary.app.ui.library.LibraryStorageScreen() }
                                         pageEntry<Route.BackupRestore>(navigationMotion) {
                                             BackupRestoreScreen(snackbarHostState = snackbarHostState)
                                         }
@@ -590,7 +591,7 @@ private fun MainAppContent(
                             backdrop = backdrop
                         )
                     }
-                    // miuix popups (OverlayListPopup/OverlayDropdownPreference) register
+                    // Miuix preference popups register
                     // their state into the popup host; without it the popup never renders
                     // and the triggering row stays stuck in its pressed state.
                     MiuixPopupUtils.MiuixPopupHost()

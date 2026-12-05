@@ -1,6 +1,8 @@
 package com.risediary.app.ui.library
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -26,7 +28,6 @@ import com.risediary.app.R
 import com.risediary.app.ui.components.*
 import com.risediary.app.ui.icons.AppIcons
 import com.risediary.app.ui.theme.RiseCard
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
@@ -40,9 +41,9 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
     onClick: (LibraryEntry) -> Unit, onSelect: (LibraryEntry) -> Unit, onRename: (LibraryEntry) -> Unit,
     onMove: (LibraryEntry) -> Unit, onDelete: (LibraryEntry) -> Unit,
     bottomSpacing: Dp = mainPageBottomSpacing(), recommendation: (@Composable () -> Unit)? = null,
-    onCover: (LibraryEntry) -> Unit = {}) {
+    onCover: (LibraryEntry) -> Unit = {}, onReauthorize: (() -> Unit)? = null) {
     if (!state.loading && state.error == null && state.folderId != null && state.entries.isEmpty() &&
-        transfer.items.isEmpty() && state.cleanupPending == 0) {
+        transfer.items.isEmpty() && state.cleanupPending == 0 && onReauthorize == null) {
         Box(Modifier.fillMaxSize().padding(top = headerHeight + 8.dp, bottom = minOf(bottomSpacing, 16.dp)), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(AppIcons.Folder, null, Modifier.size(64.dp), tint = MiuixTheme.colorScheme.onSurface.copy(alpha = .2f))
@@ -66,6 +67,13 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
         state.recommendationError?.takeIf { state.folderId == null }?.let { message -> item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { RiseFieldError(message); TextButton("重试推荐", onRetry) }
         } }
+        if (onReauthorize != null) item(key = "library-reauthorize", span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RiseFieldError(stringResource(R.string.library_storage_unavailable))
+                RiseDialogActionButton(RiseDialogAction(stringResource(R.string.library_storage_reauthorize),
+                    onReauthorize, DialogActionTone.Normal))
+            }
+        }
         if (state.loading) item(span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
@@ -90,13 +98,18 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
                 RiseEmptyState(if (state.searching && state.query.isNotBlank()) "没有找到匹配的素材或文件夹，换个名称试试。"
                     else stringResource(R.string.library_empty_description), icon = AppIcons.Video)
                 if (!state.searching) RiseDialogActionButton(RiseDialogAction(stringResource(R.string.library_import), onImport, DialogActionTone.Normal,
-                    enabled = !state.busy && !transfer.running), emphasized = true)
+                    enabled = !state.busy && !transfer.running && onReauthorize == null), emphasized = true)
             }
         }
         items(state.entries, key = { it.key }, contentType = { if (it.folder != null) "folder" else "video" }) { entry ->
             LibraryBrowserItem(entry, list, false, entry.key in state.selected, !state.busy,
                 onClick = { onClick(entry) }, onSelect = { onSelect(entry) }, onRename = { onRename(entry) },
-                onMove = { onMove(entry) }, onDelete = { onDelete(entry) }, onCover = if (entry.asset != null) ({ onCover(entry) }) else null)
+                onMove = { onMove(entry) }, onDelete = { onDelete(entry) }, onCover = if (entry.asset != null) ({ onCover(entry) }) else null,
+                modifier = Modifier.animateItem(
+                    fadeInSpec = null, fadeOutSpec = null,
+                    placementSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
+                )
+            )
         }
         if (state.hasMore) item(span = { GridItemSpan(maxLineSpan) }) { TextButton(stringResource(R.string.library_load_more), onMore) }
     }
@@ -105,9 +118,15 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
 @Composable
 internal fun LibraryBrowserItem(entry: LibraryEntry, list: Boolean, showPath: Boolean, selected: Boolean, enabled: Boolean,
     onClick: () -> Unit, onSelect: () -> Unit, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onMenuOpen: () -> Unit = {},
-    onCover: (() -> Unit)? = null) {
+    onCover: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     var menu by remember(entry.key) { mutableStateOf(false) }
-    Box {
+    // Moving between the two layouts keeps the existing cover producer and decoded image.
+    val cover = remember(entry.key) {
+        movableContentOf<LibraryAsset, Modifier> { asset, bounds ->
+            LibraryCover(asset, bounds.clip(RoundedCornerShape(14.dp)))
+        }
+    }
+    Box(modifier) {
         val itemModifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.1f) else androidx.compose.ui.graphics.Color.Transparent)
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = { onMenuOpen(); menu = true }, onLongClickLabel = "更多操作")
@@ -117,7 +136,7 @@ internal fun LibraryBrowserItem(entry: LibraryEntry, list: Boolean, showPath: Bo
                 customActions = listOf(CustomAccessibilityAction("更多操作") { if (enabled) { onMenuOpen(); menu = true; true } else false })
             }
         @Composable fun thumbnail(modifier: Modifier) {
-            if (entry.asset != null) LibraryCover(entry.asset, modifier.clip(RoundedCornerShape(14.dp)))
+            if (entry.asset != null) cover(entry.asset, modifier)
             else Box(modifier.background(MiuixTheme.colorScheme.primary.copy(alpha = 0.08f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                 Icon(AppIcons.Folder, null, Modifier.size(if (list) 28.dp else 40.dp), tint = MiuixTheme.colorScheme.primary)
             }
@@ -189,15 +208,25 @@ internal val LocalLibraryCoverRevision = staticCompositionLocalOf { 0L }
 internal fun LibraryCover(asset: LibraryAsset, modifier: Modifier = Modifier, highResolution: Boolean = false) {
     val context = LocalContext.current
     val revision = LocalLibraryCoverRevision.current
-    val file = remember(asset.id) { LibraryFileStorage(File(context.filesDir, "RiseDiaryLibrary")).cover(asset.id) }
+    val access = remember(context) { dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext,
+        com.risediary.app.media.LibraryContentAccess::class.java) }
     val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, asset.id, asset.coverFrameMillis, revision, highResolution) {
         value = null
         value = withContext(Dispatchers.IO) {
-            LibraryCoverFileAccess.mutex.withLock {
-                runCatching { android.util.AtomicFile(file).openRead().use { stream ->
-                    BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = if (highResolution) 1 else 2 })?.asImageBitmap()
-                } }.getOrNull()
-            }
+            val owner = Any()
+            if (!access.usage().hold(owner, asset.id)) return@withContext null
+            try {
+                LibraryCoverFileAccess.mutex.withLock {
+                    try {
+                        access.storage().activeDirectory().read(libraryCoverPath(asset.id)).use { stream ->
+                            BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply {
+                                inSampleSize = if (highResolution) 1 else 2
+                            })?.asImageBitmap()
+                        }
+                    } catch (_: java.io.IOException) { null }
+                    catch (_: SecurityException) { null }
+                }
+            } finally { access.usage().release(owner) }
         }
     }
     Box(modifier.background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {

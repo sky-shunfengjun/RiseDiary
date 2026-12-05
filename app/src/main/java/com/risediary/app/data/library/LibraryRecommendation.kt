@@ -23,7 +23,7 @@ class LibraryRecommender internal constructor(private val read: suspend () -> Li
     private val available: suspend (LibraryAsset) -> Boolean, private val randomIndex: (Int) -> Int) {
     @Inject constructor(preferences: UserPreferences, storage: LibraryStorage) : this(
         { preferences.libraryRecommendation.first() }, { preferences.setLibraryRecommendation(it) },
-        { asset -> withContext(Dispatchers.IO) { storage.files.media(asset.id).let { it.isFile && it.canRead() && it.length() == asset.sizeBytes } } },
+        { asset -> withContext(Dispatchers.IO) { try { storage.openMedia(asset.id).use { it.statSize == asset.sizeBytes || it.statSize == -1L } } catch (_: java.io.IOException) { false } catch (_: SecurityException) { false } } },
         { Random.nextInt(it) })
     private val mutex = Mutex()
     suspend fun pick(day: LocalDate, assets: List<LibraryAsset>): LibraryAsset? = mutex.withLock {

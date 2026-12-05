@@ -41,7 +41,6 @@ import com.risediary.app.ui.components.InlineStatusContent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -209,12 +208,20 @@ fun SettingsScreen(
             item { SettingsGroupHeader(stringResource(R.string.settings_group_data)) }
             item {
                 Card(modifier = Modifier.fillMaxWidth(), colors = top.yukonga.miuix.kmp.basic.CardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer)) {
-                    ArrowPreference(
-                        title = stringResource(R.string.settings_backup),
-                        summary = stringResource(R.string.settings_backup_summary),
-                        startAction = { SettingsIcon(AppIcons.Backup) },
-                        onClick = { navigator.push(Route.BackupRestore) }
-                    )
+                    Column {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_backup),
+                            summary = stringResource(R.string.settings_backup_summary),
+                            startAction = { SettingsIcon(AppIcons.Backup) },
+                            onClick = { navigator.push(Route.BackupRestore) }
+                        )
+                        ArrowPreference(
+                            title = stringResource(R.string.library_storage_title),
+                            summary = stringResource(R.string.library_storage_summary),
+                            startAction = { SettingsIcon(AppIcons.Folder) },
+                            onClick = { navigator.push(Route.LibraryStorage) }
+                        )
+                    }
                 }
             }
 

@@ -190,9 +190,8 @@ internal fun VideoTransportControls(
         BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             val viewportWidth = minOf(maxWidth, 560.dp)
             val buttonSize = if (viewportWidth >= 308.dp) 52.dp else 48.dp
-            val sharedSize = maxOf(buttonSize + 8.dp, (16f + 36f * fontScale).dp)
-            val playSize = if (trailingAction != null) sharedSize else buttonSize + 8.dp
-            val speedWidth = if (trailingAction != null) sharedSize else maxOf(buttonSize, (16f + 36f * fontScale).dp)
+            val playSize = buttonSize + 8.dp
+            val speedWidth = maxOf(buttonSize, (16f + 36f * fontScale).dp)
             val requiredWidth = speedWidth + buttonSize * 3 + playSize + 32.dp
             val overflowing = requiredWidth > viewportWidth
             val scroll = rememberScrollState()
@@ -205,8 +204,7 @@ internal fun VideoTransportControls(
                     backdrop = backdrop, fullScreen = fullScreen,
                     label = stringResource(R.string.video_speed_value, speedLabel),
                     enabled = enabled, dimWhenDisabled = enabled,
-                    description = speedDescription, modifier = if (trailingAction != null) Modifier.size(sharedSize)
-                        else Modifier.width(speedWidth).height(maxOf(buttonSize, (24f * fontScale + 20f).dp))
+                    description = speedDescription, modifier = Modifier.width(speedWidth).height(maxOf(buttonSize, (24f * fontScale + 20f).dp))
                 )
             }
             val backButton: @Composable () -> Unit = {
@@ -278,7 +276,7 @@ internal fun VideoTransportControls(
                         playButton()
                         speedButton()
                     }
-                    trailingAction(sharedSize)
+                    trailingAction(buttonSize)
                 }
             } else {
                 Row(rowModifier,

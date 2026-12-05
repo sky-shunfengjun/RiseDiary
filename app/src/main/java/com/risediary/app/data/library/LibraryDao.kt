@@ -8,6 +8,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface LibraryDao {
+    @Query("SELECT * FROM library_storage WHERE slot = 0")
+    suspend fun storageState(): LibraryStorageState?
+    @androidx.room.Upsert
+    suspend fun setStorageState(state: LibraryStorageState)
+
     @Query("SELECT * FROM library_assets")
     fun observeAllAssets(): Flow<List<LibraryAsset>>
     @Query("SELECT * FROM library_folders")

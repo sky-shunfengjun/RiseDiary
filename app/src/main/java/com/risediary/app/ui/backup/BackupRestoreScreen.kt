@@ -1,54 +1,49 @@
 package com.risediary.app.ui.backup
 
-import com.risediary.app.ui.components.RiseDialogAction
-import com.risediary.app.ui.components.DialogActionTone
-
-import com.risediary.app.ui.components.rememberTopBlurProgress
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.risediary.app.R
-import com.risediary.app.ui.navigation3.LocalNavigator
-import com.risediary.app.ui.navigation3.Route
-import com.risediary.app.ui.components.SecondaryPageScaffold
+import com.risediary.app.data.DataMaintenanceGate
+import com.risediary.app.ui.components.DialogActionTone
 import com.risediary.app.ui.components.LiquidAlertDialog
 import com.risediary.app.ui.components.LiquidSnackbarTone
+import com.risediary.app.ui.components.RiseDialogAction
+import com.risediary.app.ui.components.RiseLabeledField
+import com.risediary.app.ui.components.RisePatternPage
+import com.risediary.app.ui.components.RisePreferenceGroup
+import com.risediary.app.ui.components.RisePreferenceLink
+import com.risediary.app.ui.components.RiseUiSpacing
 import com.risediary.app.ui.components.showLiquidSnackbar
-import com.risediary.app.ui.theme.CardRed
-import com.risediary.app.ui.theme.RiseCard
+import com.risediary.app.ui.icons.AppIcons
+import com.risediary.app.ui.navigation3.LocalNavigator
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.risediary.app.ui.icons.AppIcons
 
 @Composable
 fun BackupRestoreScreen(
@@ -102,192 +97,146 @@ fun BackupRestoreScreen(
         }
     }
 
-    val scrollState = rememberScrollState()
+    val working = state == BackupState.WORKING
+    val canStart = !working && maintenanceState == DataMaintenanceGate.State.IDLE
+    var showExportConfirm by remember { mutableStateOf(false) }
 
-    SecondaryPageScaffold(
-        topBlurProgress = rememberTopBlurProgress(scrollState),
+    RisePatternPage(
         title = stringResource(R.string.settings_backup),
-        onBack = { vm.discardRestore(); navigator.pop() },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(padding),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (maintenanceState == com.risediary.app.data.DataMaintenanceGate.State.RECOVERY_REQUIRED) {
-                Text(stringResource(R.string.data_recovery_required))
+        onBack = {
+            vm.discardRestore()
+            navigator.pop()
+        }
+    ) {
+        if (maintenanceState == DataMaintenanceGate.State.RECOVERY_REQUIRED) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.data_recovery_required), color = MiuixTheme.colorScheme.error)
                 TextButton(
                     text = stringResource(R.string.data_retry_recovery),
-                    enabled = state != BackupState.WORKING,
+                    enabled = !working,
                     onClick = vm::retryRecovery
                 )
             }
-            // ── Export ──
-            Text(stringResource(R.string.backup_export_section), style = MiuixTheme.textStyles.title4,
-                fontWeight = FontWeight.SemiBold)
-
-            RiseCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        stringResource(R.string.backup_export_description),
-                        style = MiuixTheme.textStyles.body1,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    var showExportConfirm by remember { mutableStateOf(false) }
-                    Button(
-                        onClick = { showExportConfirm = true },
-                        enabled = state != BackupState.WORKING && maintenanceState == com.risediary.app.data.DataMaintenanceGate.State.IDLE,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColorsPrimary()
-                    ) {
-                        if (state == BackupState.WORKING) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                                    foregroundColor = Color.White
-                                )
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.backup_exporting))
-                        } else {
-                            Icon(AppIcons.Upload, null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.backup_export_section))
-                        }
-                    }
-
-                    if (showExportConfirm) {
-                        LiquidAlertDialog(
-            onDismissRequest = { showExportConfirm = false },
-            title = { Text(stringResource(R.string.backup_confirm_export_title)) },
-            text = { Text(stringResource(R.string.backup_confirm_export_message)) },
-            confirmAction = RiseDialogAction(text = stringResource(R.string.backup_confirm_export_title), onClick = {
-                                        showExportConfirm = false
-                                        if (vm.needsUserSelectedExportDestination) {
-                                            exportLauncher.launch(vm.defaultFilename())
-                                        } else {
-                                            vm.exportBackup()
-                                        }
-                                    }, tone = DialogActionTone.Normal),
-            dismissAction = RiseDialogAction(text = stringResource(R.string.action_cancel), onClick = { showExportConfirm = false }, tone = DialogActionTone.Normal)
-        )
-                    }
-                }
+        }
+        if (working && preview == null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(
+                    message.ifBlank { stringResource(R.string.backup_processing) },
+                    modifier = Modifier.weight(1f),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.body2
+                )
             }
+        }
 
-            // ── Import ──
-            Text(stringResource(R.string.backup_restore_section), style = MiuixTheme.textStyles.title4,
-                fontWeight = FontWeight.SemiBold)
+        RisePreferenceGroup(stringResource(R.string.backup_transfer_section)) {
+            RisePreferenceLink(
+                title = stringResource(R.string.backup_export_section),
+                summary = stringResource(R.string.backup_export_description),
+                icon = AppIcons.Upload,
+                enabled = canStart,
+                onClick = { showExportConfirm = true }
+            )
+            HorizontalDivider(modifier = Modifier.padding(start = RiseUiSpacing.Content + RiseUiSpacing.Icon + RiseUiSpacing.IconGap, end = RiseUiSpacing.Content))
+            RisePreferenceLink(
+                title = stringResource(R.string.backup_select_file),
+                summary = stringResource(R.string.backup_restore_description),
+                icon = AppIcons.Download,
+                enabled = canStart,
+                onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream")) }
+            )
+        }
 
-            RiseCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        stringResource(R.string.backup_restore_description),
-                        style = MiuixTheme.textStyles.body1,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        RisePreferenceGroup(stringResource(R.string.backup_clear_section)) {
+            Column(
+                modifier = Modifier.padding(RiseUiSpacing.Content),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    stringResource(R.string.backup_clear_description),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+                Button(
+                    onClick = vm::showClearDialog,
+                    enabled = canStart,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        color = MiuixTheme.colorScheme.error,
+                        contentColor = Color.White
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
-                        enabled = state != BackupState.WORKING && maintenanceState == com.risediary.app.data.DataMaintenanceGate.State.IDLE,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColorsPrimary()
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (state == BackupState.WORKING) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                colors = ProgressIndicatorDefaults.progressIndicatorColors(
-                                    foregroundColor = MiuixTheme.colorScheme.onSecondary
-                                )
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.backup_restoring))
-                        } else {
-                            Icon(AppIcons.Download, null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.backup_select_file))
-                        }
-                    }
-
-
-                }
-            }
-
-            // ── Clear ──
-            Text(stringResource(R.string.backup_clear_section), style = MiuixTheme.textStyles.title4,
-                fontWeight = FontWeight.SemiBold,
-                color = CardRed)
-
-            RiseCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        stringResource(R.string.backup_clear_description),
-                        style = MiuixTheme.textStyles.body1,
-                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = { vm.showClearDialog() },
-                        enabled = state != BackupState.WORKING && maintenanceState == com.risediary.app.data.DataMaintenanceGate.State.IDLE,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(
-                            color = CardRed,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(AppIcons.DeleteForever, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(AppIcons.DeleteForever, null, Modifier.size(18.dp))
                         Text(stringResource(R.string.backup_clear_all))
                     }
                 }
             }
-
-            // ── Clear confirmation dialog ──
-            if (showClearDialog) {
-                var inputText by remember { mutableStateOf("") }
-                val confirmText = stringResource(R.string.backup_clear_confirmation_text)
-                LiquidAlertDialog(
-            onDismissRequest = {
-                        vm.dismissClearDialog()
-                        inputText = ""
-                    },
-            containerColor = MiuixTheme.colorScheme.surface,
-            title = { Text(stringResource(R.string.backup_clear_danger_title), color = CardRed) },
-            text = {
-                        Column {
-                            Text(stringResource(R.string.backup_clear_danger_message))
-                            Spacer(modifier = Modifier.height(12.dp))
-                            TextField(
-                                value = inputText,
-                                onValueChange = { inputText = it },
-                                label = confirmText,
-                                useLabelAsPlaceholder = true,
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    },
-            confirmAction = run { val confirmed = inputText.trim() == confirmText
-                RiseDialogAction(text = stringResource(R.string.backup_clear_confirm_button), onClick = {
-                                vm.clearAllData()
-                                vm.dismissClearDialog()
-                                inputText = ""
-                            }, tone = DialogActionTone.Destructive, enabled = confirmed)
-            },
-            dismissAction = RiseDialogAction(text = stringResource(R.string.action_cancel), onClick = {
-                                vm.dismissClearDialog()
-                                inputText = ""
-                            }, tone = DialogActionTone.Normal)
-        )
-            }
-
-            Spacer(modifier = Modifier.height(40.dp))
         }
+    }
+
+    if (showExportConfirm) {
+        LiquidAlertDialog(
+            onDismissRequest = { showExportConfirm = false },
+            title = { Text(stringResource(R.string.backup_confirm_export_title)) },
+            text = { Text(stringResource(R.string.backup_confirm_export_message)) },
+            confirmAction = RiseDialogAction(
+                text = stringResource(R.string.backup_confirm_export_title),
+                onClick = {
+                    showExportConfirm = false
+                    if (vm.needsUserSelectedExportDestination) {
+                        exportLauncher.launch(vm.defaultFilename())
+                    } else {
+                        vm.exportBackup()
+                    }
+                },
+                tone = DialogActionTone.Normal,
+                enabled = canStart
+            ),
+            dismissAction = RiseDialogAction(
+                text = stringResource(R.string.action_cancel),
+                onClick = { showExportConfirm = false },
+                tone = DialogActionTone.Normal
+            )
+        )
+    }
+
+    if (showClearDialog) {
+        var inputText by remember { mutableStateOf("") }
+        val confirmText = stringResource(R.string.backup_clear_confirmation_text)
+        LiquidAlertDialog(
+            onDismissRequest = vm::dismissClearDialog,
+            containerColor = MiuixTheme.colorScheme.surface,
+            title = { Text(stringResource(R.string.backup_clear_danger_title), color = MiuixTheme.colorScheme.error) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.backup_clear_danger_message))
+                    RiseLabeledField(confirmText, inputText, { inputText = it }, singleLine = true)
+                }
+            },
+            confirmAction = RiseDialogAction(
+                text = stringResource(R.string.backup_clear_confirm_button),
+                onClick = {
+                    vm.clearAllData()
+                    vm.dismissClearDialog()
+                },
+                tone = DialogActionTone.Destructive,
+                enabled = canStart && inputText.trim() == confirmText
+            ),
+            dismissAction = RiseDialogAction(
+                text = stringResource(R.string.action_cancel),
+                onClick = vm::dismissClearDialog,
+                tone = DialogActionTone.Normal
+            )
+        )
     }
 
     RestorePreviewSheet(preview, state == BackupState.WORKING, previewMessage,

@@ -1,60 +1,39 @@
 package com.risediary.app.ui.library
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import com.risediary.app.data.library.*
 import com.risediary.app.ui.components.*
 import com.risediary.app.ui.icons.AppIcons
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal data class LibraryNameRequest(val key: String?, val name: String)
 
 @Composable
 internal fun LibraryPopup(show: Boolean, dismiss: () -> Unit, content: @Composable () -> Unit) {
-    OverlayListPopup(show = show, onDismissRequest = dismiss, alignment = PopupPositionProvider.Align.End) {
-        val maxWidth = (LocalWindowInfo.current.containerDpSize.width - 32.dp).coerceAtLeast(0.dp)
-        val maxHeight = (LocalWindowInfo.current.containerDpSize.height - 48.dp).coerceAtLeast(48.dp)
-        ListPopupColumn {
-            Column(Modifier.widthIn(min = 224.dp.coerceAtMost(maxWidth), max = 320.dp.coerceAtMost(maxWidth))
-                .heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(8.dp)) { content() }
-        }
-    }
+    RiseMenuPopup(show, dismiss) { content() }
 }
 
 @Composable
 internal fun LibraryMenuRow(text: String, icon: ImageVector, selected: Boolean = false, destructive: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val color = when { destructive -> MiuixTheme.colorScheme.error; selected -> MiuixTheme.colorScheme.primary; else -> MiuixTheme.colorScheme.onSurface }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-        .clickable(enabled = enabled, onClick = onClick).semantics { this.selected = selected }
-        .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, null, Modifier.size(20.dp), tint = color)
-        Text(text, Modifier.weight(1f), color = color)
-        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-            if (selected) Icon(AppIcons.Check, null, Modifier.size(20.dp), tint = MiuixTheme.colorScheme.primary)
-        }
-    }
+    GlassPopupItem(
+        text = text, icon = icon, onClick = onClick, enabled = enabled, selected = selected,
+        modifier = Modifier.heightIn(min = 48.dp),
+        contentColor = if (destructive) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceContainer
+    )
 }
 
 @Composable
-internal fun LibraryMenuDivider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+internal fun LibraryMenuDivider() = HorizontalDivider(Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
 
 @Composable
 internal fun LibraryNameDialog(request: LibraryNameRequest, busy: Boolean, error: String?, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {

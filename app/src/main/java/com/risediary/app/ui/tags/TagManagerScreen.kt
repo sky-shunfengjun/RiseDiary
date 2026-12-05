@@ -1,5 +1,6 @@
 package com.risediary.app.ui.tags
 
+import com.risediary.app.ui.components.RiseGlassIconButton
 import com.risediary.app.ui.components.RiseDialogAction
 import com.risediary.app.ui.components.DialogActionTone
 
@@ -45,6 +46,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,7 +57,6 @@ import com.risediary.app.R
 import com.risediary.app.ui.navigation3.LocalNavigator
 import com.risediary.app.ui.navigation3.Route
 import com.risediary.app.data.entity.Tag
-import com.risediary.app.ui.components.LiquidAddButton
 import com.risediary.app.ui.components.LiquidAlertDialog
 import com.risediary.app.ui.components.SecondaryPageScaffold
 import com.risediary.app.ui.components.reorderByDragOffset
@@ -65,7 +66,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -139,7 +139,7 @@ fun TagManagerScreen(
         onBack = { navigator.pop() },
         topBarActionsWidth = 48.dp,
         actions = {
-            top.yukonga.miuix.kmp.basic.IconButton(onClick = {
+            RiseGlassIconButton(onClick = {
                     if (!readFailed && !isSaving) { viewModel.clearError(); editingTag = null; showEditor = true }
                 }, enabled = !readFailed && !isSaving, modifier = Modifier.size(48.dp)) {
                 Icon(AppIcons.Add, stringResource(R.string.tag_manager_add_tag), Modifier.size(22.dp))
@@ -192,12 +192,12 @@ fun TagManagerScreen(
                         }
                 ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .background(
                                 MiuixTheme.colorScheme.primary.copy(alpha = 0.09f),
                                 CircleShape
@@ -231,18 +231,20 @@ fun TagManagerScreen(
                             tint = MiuixTheme.colorScheme.primary
                         )
                     }
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .size(22.dp)
                             .background(tag.color.toComposeColor(), CircleShape)
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             tag.name,
-                            style = MiuixTheme.textStyles.title4,
-                            fontWeight = FontWeight.SemiBold
+                            style = MiuixTheme.textStyles.body1,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             stringResource(R.string.tag_manager_sort_order, index + 1),
@@ -250,10 +252,11 @@ fun TagManagerScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
-                    IconButton(
+                    RiseGlassIconButton(
                         enabled = !readFailed && !isSaving,
+                        modifier = Modifier.size(48.dp),
                         onClick = {
-                            if (readFailed || isSaving) return@IconButton
+                            if (readFailed || isSaving) return@RiseGlassIconButton
                         viewModel.clearError()
                         editingTag = tag
                             showEditor = true
@@ -261,7 +264,7 @@ fun TagManagerScreen(
                     ) {
                         Icon(AppIcons.Edit, contentDescription = stringResource(R.string.action_edit))
                     }
-                    IconButton(enabled = !readFailed && !isSaving, onClick = { viewModel.clearError(); deleteTarget = tag }) {
+                    RiseGlassIconButton(enabled = !readFailed && !isSaving, modifier = Modifier.size(48.dp), onClick = { viewModel.clearError(); deleteTarget = tag }) {
                         Icon(
                             AppIcons.Delete,
                             contentDescription = stringResource(R.string.action_delete),

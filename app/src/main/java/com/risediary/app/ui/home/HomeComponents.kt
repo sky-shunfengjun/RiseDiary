@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.risediary.app.R
 import com.risediary.app.ui.components.CompactRangeSwitcher
-import com.risediary.app.ui.components.LiquidSegmentOption
 import com.risediary.app.data.HomeCardOrderPolicy
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
@@ -125,8 +125,8 @@ internal fun TrendSelector(
     val distanceLabel = stringResource(R.string.home_distance)
     val options = remember(volumeLabel, distanceLabel) {
         listOf(
-            LiquidSegmentOption(volumeLabel, AppIcons.WaterDrop),
-            LiquidSegmentOption(distanceLabel, AppIcons.TrackChanges)
+            volumeLabel,
+            distanceLabel
         )
     }
     CompactRangeSwitcher(
@@ -135,7 +135,7 @@ internal fun TrendSelector(
         onSelected = { if (it == 0) onSelectVolume() else onSelectDistance() },
         modifier = Modifier
             .width(176.dp)
-            .height(38.dp),
+            .heightIn(min = 48.dp),
         controlWidth = 144.dp
     )
 }

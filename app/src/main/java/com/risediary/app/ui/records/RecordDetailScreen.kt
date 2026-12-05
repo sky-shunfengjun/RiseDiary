@@ -1,5 +1,6 @@
 package com.risediary.app.ui.records
 
+import com.risediary.app.ui.components.RiseGlassIconButton
 import com.risediary.app.ui.components.RiseDialogAction
 import com.risediary.app.ui.components.DialogActionTone
 
@@ -158,13 +159,13 @@ fun RecordDetailScreen(
             actions = {
                 flight?.let { value ->
                     Row(Modifier.padding(horizontal = 2.dp)) {
-                            IconButton(enabled = !videoBusy && !loading, onClick = {
+                            RiseGlassIconButton(enabled = !videoBusy && !loading, onClick = {
                                 videoViewModel.session.onBackground()
                                 navigator.push(Route.RecordEdit(value.id))
                             }, modifier = Modifier.size(48.dp)) {
                                 Icon(AppIcons.Edit, stringResource(R.string.action_edit), modifier = Modifier.size(20.dp))
                             }
-                            IconButton(onClick = { controller.pause(); showDeleteConfirm = true }, enabled = !videoBusy && !loading,
+                            RiseGlassIconButton(onClick = { controller.pause(); showDeleteConfirm = true }, enabled = !videoBusy && !loading,
                                 modifier = Modifier.size(48.dp)) {
                                 Icon(AppIcons.Delete, stringResource(R.string.action_delete), modifier = Modifier.size(20.dp),
                                     tint = MiuixTheme.colorScheme.error)

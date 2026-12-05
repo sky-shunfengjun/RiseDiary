@@ -58,28 +58,33 @@ class LibraryTransferManager @Inject constructor(@ApplicationContext private val
     }
     fun cancel() { activeJob?.cancel(CancellationException("导入已暂停")) }
     suspend fun dismissResult(discardPending: Boolean = false) = withContext(Dispatchers.IO) {
-        mutex.withLock {
+        storage.serializeMutation { mutex.withLock {
             load()
             if (!mutable.value.running && (mutable.value.remaining.isEmpty() || discardPending)) {
                 for (item in mutable.value.remaining) {
                     storage.files.discardStaging(item.id)
-                    if (repository.asset(item.id) == null) storage.files.discardObject(item.id)
+                    if (repository.asset(item.id) == null) {
+                        val directory = storage.activeDirectory()
+                        removeLibraryObject(directory, item.id)
+                    }
                 }
                 val empty = LibraryTransferState()
                 journal.write(empty); mutable.value = empty
                 grants.requestCleanup()
             }
-        }
+        } }
     }
     suspend fun run() = withContext(Dispatchers.IO) {
-        mutex.withLock {
+        storage.serializeMutation { mutex.withLock {
             load()
             activeJob = currentCoroutineContext()[Job]
             var status = "导入完成"
             try {
                 mutable.value = mutable.value.copy(running = true, message = "正在导入", bytes = 0, totalBytes = null)
                 journal.write(mutable.value)
-                val processor = LibraryImportProcessor(storage.files, repository, ::inspect)
+                val processor = LibraryImportProcessor(storage.files, repository,
+                    external = storage.activeDirectory() as? DocumentLibraryDirectory,
+                    inspectExternal = ::inspectExternal, inspect = ::inspect)
                 for (item in mutable.value.remaining) {
                     currentCoroutineContext().ensureActive()
                     val updated = try {
@@ -117,12 +122,24 @@ class LibraryTransferManager @Inject constructor(@ApplicationContext private val
                 }
                 activeJob = null
             }
-        }
+        } }
     }
-    private fun inspect(file: File): LibraryVideoInfo {
+    private fun inspect(file: File): LibraryVideoInfo =
+        inspect({ it.setDataSource(file.absolutePath) }) { frame ->
+            FileOutputStream(File(file.parentFile, "cover.bin")).use { frame.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        }
+
+    private fun inspectExternal(directory: DocumentLibraryDirectory, id: String): LibraryVideoInfo =
+        directory.open(libraryMediaPath(id)).use { descriptor ->
+            inspect({ it.setDataSource(descriptor.fileDescriptor) }) { frame ->
+                directory.write(libraryCoverPath(id)) { frame.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            }
+        }
+
+    private fun inspect(source: (MediaMetadataRetriever) -> Unit, cover: (Bitmap) -> Unit): LibraryVideoInfo {
         val reader = MediaMetadataRetriever()
         try {
-            reader.setDataSource(file.absolutePath)
+            source(reader)
             require(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes") { "文件没有可读取的视频画面" }
             val duration = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
             val mime = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)?.takeIf { it.startsWith("video/") } ?: "video/mp4"
@@ -130,7 +147,7 @@ class LibraryTransferManager @Inject constructor(@ApplicationContext private val
             try {
                 val frame = reader.getScaledFrameAtTime(at * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 640, 640)
                 frame?.let { bitmap ->
-                    try { FileOutputStream(File(file.parentFile, "cover.bin")).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) } }
+                    try { cover(bitmap) }
                     finally { bitmap.recycle() }
                 }
             } catch (_: Exception) { /* Cover failure never blocks a valid video. */ }

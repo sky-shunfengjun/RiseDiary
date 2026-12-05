@@ -58,7 +58,7 @@ internal fun RecordDetailContent(
         RecordDetailSummary(flight)
         videoContent?.invoke()
         RiseCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.padding(RiseUiSpacing.Content), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 FormSectionTitle(AppIcons.Schedule, stringResource(R.string.record_detail_time_details))
                 DetailTimeValue(stringResource(R.string.record_detail_start_time), formatDetailDateTime(flight.startTime, calendar.zoneId))
                 DetailTimeValue(stringResource(R.string.record_detail_end_time), formatDetailDateTime(flight.endTime, calendar.zoneId))
@@ -70,7 +70,7 @@ internal fun RecordDetailContent(
         val tags = TagJson.decode(flight.methodTags)
         if (tags.isNotEmpty()) {
             RiseCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.padding(RiseUiSpacing.Content), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     FormSectionTitle(AppIcons.LocalOffer, stringResource(R.string.record_detail_method_tags))
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) { tags.forEach { DetailTagChip(it) } }
@@ -79,9 +79,9 @@ internal fun RecordDetailContent(
         }
         if (flight.moodNote.isNotBlank()) {
             RiseCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.padding(RiseUiSpacing.Content), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     FormSectionTitle(AppIcons.Notes, stringResource(R.string.record_detail_note))
-                    Text(flight.moodNote, lineHeight = 26.sp)
+                    Text(flight.moodNote, style = MiuixTheme.textStyles.body1.copy(lineHeight = 26.sp))
                 }
             }
         }
@@ -177,8 +177,8 @@ private fun DetailMetric(icon: ImageVector, label: String, content: @Composable 
 @Composable
 private fun DetailTimeValue(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        Text(value, fontSize = 16.sp)
+        Text(label, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(value, style = MiuixTheme.textStyles.body1)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.risediary.app.ui.lock
 
+import com.risediary.app.ui.components.RiseGlassIconButton
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -46,7 +47,6 @@ import com.risediary.app.ui.theme.SystemBarIconOverride
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -241,7 +241,7 @@ fun AppLockScreen(
                 vm.biometricAvailable &&
                 mode == LockMode.VERIFY
             ) {
-                IconButton(
+                RiseGlassIconButton(
                     onClick = {
                         activity?.let { vm.authenticateWithBiometric(it) }
                     },

@@ -41,8 +41,6 @@ import com.risediary.app.ui.components.CalendarHeatmap
 import com.risediary.app.ui.components.CheckinCard
 import com.risediary.app.ui.components.mainPageBottomSpacing
 import com.risediary.app.ui.components.ACHIEVEMENT_ICONS
-import com.risediary.app.ui.components.LiquidSegmentOption
-import com.risediary.app.ui.components.LiquidSegmentedControl
 import com.risediary.app.ui.components.LengthTrendChart
 import com.risediary.app.ui.components.TrendColumnChart
 import com.risediary.app.ui.theme.*

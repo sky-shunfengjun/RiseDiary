@@ -34,6 +34,7 @@ private data class FolderPage(val id: String?, val depth: Int)
 fun LibraryScreen(vm: LibraryViewModel = hiltViewModel(), folderRootId: String? = null, standalone: Boolean = false) {
     val state by vm.state.collectAsStateWithLifecycle()
     val transfer by vm.transfers.state.collectAsStateWithLifecycle()
+    val storage by vm.storageStatus.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val libraryRoute = remember(navigator) { navigator.current() }
     var importInfo by rememberSaveable { mutableStateOf(false) }
@@ -43,6 +44,7 @@ fun LibraryScreen(vm: LibraryViewModel = hiltViewModel(), folderRootId: String? 
     var deleting by remember { mutableStateOf<Pair<Set<String>, LibraryDeletePreview>?>(null) }
     var coverId by rememberSaveable { mutableStateOf<String?>(null) }
     if (LocalPageEffectsActive.current) LifecycleResumeEffect(vm) {
+        vm.refreshStorage()
         vm.refreshRecommendation()
         onPauseOrDispose { }
     }
@@ -75,24 +77,32 @@ fun LibraryScreen(vm: LibraryViewModel = hiltViewModel(), folderRootId: String? 
     val holder = rememberSaveableStateHolder()
     @Composable fun page(displayed: LibraryBrowserState, interactive: Boolean) {
         val shown = displayed.copy(searching = false, busy = displayed.busy || !interactive)
-        holder.SaveableStateProvider("${shown.folderId}|${shown.view}") {
-            LibraryPageLayout(shown, folderRootId != null || standalone, ::goBack, toolbar = {
-                LibraryToolbar(shown, vm::search, vm::view, vm::sort, { moving = shown.selected }, { requestDelete(shown.selected) })
-            }, floatingAction = { backdrop ->
-                if (shown.selected.isEmpty()) LibraryCreateButton(backdrop, !shown.loading && !shown.busy && !transfer.running,
-                    ::requestImport, { edit = LibraryNameRequest(null, "") })
-            }) { grid, header, bottom ->
-                LibraryBrowserContent(shown, transfer, grid, header, onMore = vm::more, onRetry = vm::retryRead,
-                    onRetryCleanup = vm::retryCleanup, onImport = ::requestImport, onCancelTransfer = vm.transfers::cancel,
-                    onRetryTransfer = vm::retryTransfer, onDismissTransfer = vm::dismissTransfer, onClick = ::openEntry,
-                    onSelect = { vm.toggle(it.key) }, onRename = { edit = LibraryNameRequest(it.key, it.name) },
-                    onMove = { moving = setOf(it.key) }, onDelete = { requestDelete(setOf(it.key)) }, bottomSpacing = bottom,
-                    onCover = { coverId = it.asset?.id }, recommendation = if (!standalone && folderRootId == null && shown.recommendation != null) ({
-                        val density = LocalDensity.current
-                        val height = maxOf(LocalWindowInfo.current.containerDpSize.height / 3, header + maxOf(140.dp, (130f * density.fontScale).dp))
-                        LibraryRecommendationCard(shown.recommendation, height, !shown.busy && shown.selected.isEmpty(),
-                            { if (navigator.current() == libraryRoute) navigator.push(Route.LibraryViewer(shown.recommendation.id)) })
-                    }) else null)
+        LibraryToolbarHost(shown, vm::search, vm::view, vm::sort,
+            { moving = shown.selected }, { requestDelete(shown.selected) }) { toolbar ->
+            LibraryCreateMenuHost(
+                enabled = shown.selected.isEmpty() && !shown.loading && !shown.busy && !transfer.running &&
+                    storage.available && !storage.running,
+                onImport = ::requestImport,
+                onCreateFolder = { edit = LibraryNameRequest(null, "") }
+            ) { addButton ->
+                holder.SaveableStateProvider(shown.folderId ?: "root") {
+                    LibraryPageLayout(shown, folderRootId != null || standalone, ::goBack, toolbar = toolbar,
+                        floatingAction = { backdrop -> if (shown.selected.isEmpty()) addButton(backdrop) }
+                    ) { grid, header, bottom ->
+                        LibraryBrowserContent(shown, transfer, grid, header, onMore = vm::more, onRetry = vm::retryRead,
+                            onRetryCleanup = vm::retryCleanup, onImport = ::requestImport, onCancelTransfer = vm.transfers::cancel,
+                            onRetryTransfer = vm::retryTransfer, onDismissTransfer = vm::dismissTransfer, onClick = ::openEntry,
+                            onSelect = { vm.toggle(it.key) }, onRename = { edit = LibraryNameRequest(it.key, it.name) },
+                            onMove = { moving = setOf(it.key) }, onDelete = { requestDelete(setOf(it.key)) }, bottomSpacing = bottom,
+                            onCover = { coverId = it.asset?.id }, onReauthorize = if (!storage.available) ({ navigator.push(Route.LibraryStorage) }) else null,
+                            recommendation = if (storage.available && !standalone && folderRootId == null && shown.recommendation != null) ({
+                                val density = LocalDensity.current
+                                val height = maxOf(LocalWindowInfo.current.containerDpSize.height / 3, header + maxOf(140.dp, (130f * density.fontScale).dp))
+                                LibraryRecommendationCard(shown.recommendation, height, !shown.busy && shown.selected.isEmpty(),
+                                    { if (navigator.current() == libraryRoute) navigator.push(Route.LibraryViewer(shown.recommendation.id)) })
+                            }) else null)
+                    }
+                }
             }
         }
     }

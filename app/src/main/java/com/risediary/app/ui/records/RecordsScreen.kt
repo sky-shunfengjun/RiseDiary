@@ -1,5 +1,6 @@
 package com.risediary.app.ui.records
 
+import com.risediary.app.ui.components.RiseGlassIconButton
 import com.risediary.app.ui.components.RiseDialogAction
 import com.risediary.app.ui.components.DialogActionTone
 
@@ -34,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,12 +63,18 @@ import com.risediary.app.ui.components.showLiquidSnackbar
 import com.risediary.app.ui.theme.RiseCard
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import com.risediary.app.ui.components.LocalPageBackEnabled
+import com.risediary.app.ui.components.LocalPageEffectsActive
+import com.risediary.app.ui.components.RiseMenuMaxWidth
+import com.risediary.app.ui.components.RiseMenuMinWidth
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -107,6 +115,17 @@ fun RecordsScreen(
     var deleteTarget by remember { mutableStateOf<Flight?>(null) }
 
     val hasActiveFilter = viewModel.selectedTag != null || viewModel.startDate != null
+    val filterAnchor = rememberGlassPopupAnchor()
+    val filterTint = if (hasActiveFilter) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions
+    val filterPageActive = LocalPageEffectsActive.current && LocalPageBackEnabled.current
+    LaunchedEffect(filterPageActive) { if (!filterPageActive) showFilterMenu = false }
+
+    fun applyFilter(action: () -> Unit) {
+        if (showFilterMenu && filterPageActive) {
+            showFilterMenu = false
+            action()
+        }
+    }
 
     val bottomSpacing = mainPageBottomSpacing()
 
@@ -154,75 +173,61 @@ fun RecordsScreen(
                             color = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = { showFilterMenu = true }) {
+                        RiseGlassIconButton(
+                            onClick = { showFilterMenu = true },
+                            modifier = Modifier.glassPopupAnchor(filterAnchor, cornerRadius = 24.dp),
+                            enabled = filterPageActive
+                        ) {
                             Icon(
                                 AppIcons.Filter,
                                 contentDescription = stringResource(R.string.records_filter),
-                                tint =
-                                    if (hasActiveFilter) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.onSurfaceVariantActions
+                                modifier = Modifier.glassPopupAnchorContent(filterAnchor),
+                                tint = filterTint
                             )
-                        }
-                    }
-                    OverlayListPopup(
-                        show = showFilterMenu,
-                        onDismissRequest = { showFilterMenu = false },
-                        alignment = PopupPositionProvider.Align.End
-                    ) {
-                        ListPopupColumn {
-                            FilterMenuRow(
-                                label = stringResource(R.string.records_filter_all_tags),
-                                icon = AppIcons.List,
-                                selected = viewModel.selectedTag == null,
-                                onClick = {
-                                    viewModel.filterByTag(null)
-                                    showFilterMenu = false
-                                }
-                            )
-                            availableTagNames.forEach { tag ->
-                                FilterMenuRow(
-                                    label = tag,
-                                    icon = AppIcons.LocalOffer,
-                                    selected = viewModel.selectedTag == tag,
-                                    onClick = {
-                                        viewModel.filterByTag(tag)
-                                        showFilterMenu = false
-                                    }
-                                )
-                            }
-                            FilterMenuRow(
-                                label =
-                                    if (viewModel.startDate == null) {
-                                        stringResource(R.string.records_pick_date_range)
-                                    } else {
-                                        stringResource(
-                                            R.string.records_date_range_format,
-                                            viewModel.startDate.toString(),
-                                            viewModel.endDate.toString()
-                                        )
-                                    },
-                                icon = AppIcons.CalendarMonth,
-                                selected = viewModel.startDate != null,
-                                onClick = {
-                                    showDatePicker = true
-                                    showFilterMenu = false
-                                }
-                            )
-                            if (hasActiveFilter) {
-                            FilterMenuRow(
-                                label = stringResource(R.string.records_clear_filter),
-                                icon = AppIcons.Close,
-                                    onClick = {
-                                        viewModel.filterByTag(null)
-                                        viewModel.setDateRange(null, null)
-                                        showFilterMenu = false
-                                    }
-                                )
-                            }
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
+            }
+            if (filterPageActive) GlassTransformPopup(
+                show = showFilterMenu,
+                onDismissRequest = { showFilterMenu = false },
+                anchor = filterAnchor,
+                backdrop = null,
+                anchorContent = { Icon(AppIcons.Filter, null, tint = filterTint) },
+                sizing = GlassPopupSizing(minWidth = RiseMenuMinWidth, maxWidth = RiseMenuMaxWidth),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                FilterMenuRow(
+                    label = stringResource(R.string.records_filter_all_tags),
+                    icon = AppIcons.List,
+                    selected = viewModel.selectedTag == null,
+                    onClick = { applyFilter { viewModel.filterByTag(null) } }
+                )
+                availableTagNames.forEach { tag ->
+                    FilterMenuRow(
+                        label = tag, icon = AppIcons.LocalOffer, selected = viewModel.selectedTag == tag,
+                        onClick = { applyFilter { viewModel.filterByTag(tag) } }
+                    )
+                }
+                FilterMenuRow(
+                    label = if (viewModel.startDate == null) stringResource(R.string.records_pick_date_range)
+                        else stringResource(R.string.records_date_range_format, viewModel.startDate.toString(), viewModel.endDate.toString()),
+                    icon = AppIcons.CalendarMonth,
+                    selected = viewModel.startDate != null,
+                    onClick = { applyFilter { showDatePicker = true } }
+                )
+                if (hasActiveFilter) {
+                    FilterMenuRow(
+                        label = stringResource(R.string.records_clear_filter), icon = AppIcons.Close,
+                        onClick = {
+                            applyFilter {
+                                viewModel.filterByTag(null)
+                                viewModel.setDateRange(null, null)
+                            }
+                        }
+                    )
+                }
             }
         }
     ) {
@@ -330,41 +335,7 @@ private fun FilterMenuRow(
     selected: Boolean = false,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint =
-                if (selected) MiuixTheme.colorScheme.primary
-                else MiuixTheme.colorScheme.onSurfaceVariantActions
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = label,
-            fontSize = MiuixTheme.textStyles.body1.fontSize,
-            color =
-                if (selected) MiuixTheme.colorScheme.primary
-                else MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-            maxLines = 1
-        )
-        if (selected) {
-            Icon(
-                AppIcons.Check,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MiuixTheme.colorScheme.primary
-            )
-        }
-    }
+    GlassPopupItem(text = label, icon = icon, selected = selected, onClick = onClick)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

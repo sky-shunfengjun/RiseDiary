@@ -1,5 +1,6 @@
 package com.risediary.app.ui.library
 
+import com.risediary.app.ui.components.RiseGlassIconButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -21,7 +22,6 @@ import com.risediary.app.ui.icons.AppIcons
 import com.risediary.app.ui.theme.SystemBarIconOverride
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -65,7 +65,7 @@ internal fun LibraryPageLayout(state: LibraryBrowserState, secondary: Boolean, o
                             val stacked = maxWidth < 240.dp || density.fontScale > 1.5f
                             @Composable fun title(modifier: Modifier) {
                                 Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-                                    if (state.selected.isNotEmpty()) IconButton(onBack, Modifier.size(48.dp), enabled = !state.busy) {
+                                    if (state.selected.isNotEmpty()) RiseGlassIconButton(onBack, Modifier.size(48.dp), enabled = !state.busy) {
                                         Icon(AppIcons.Close, "退出多选", Modifier.size(22.dp), tint = if (hasHero && blurProgress() < .65f) Color.White else MiuixTheme.colorScheme.onSurface)
                                     }
                                     Text(if (state.selected.isNotEmpty()) "已选 ${state.selected.size} 项" else "素材库", Modifier.weight(1f),

@@ -1,10 +1,8 @@
 package com.risediary.app.data.library
 
-import android.util.AtomicFile
 import androidx.room.withTransaction
 import com.risediary.app.data.AppDatabase
 import com.risediary.app.data.DataMaintenanceGate
-import java.io.File
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,9 +13,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 interface LibraryAssetIndex {
     suspend fun asset(id: String): LibraryAsset?
@@ -46,7 +41,8 @@ class LibraryRepository internal constructor(private val database: AppDatabase, 
     suspend fun createFolder(parent: String?, name: String) = change { it.createFolder(parent, name, UUID.randomUUID().toString(), System.currentTimeMillis()) }
     suspend fun rename(key: String, name: String) = change { it.rename(key, name) }
     suspend fun move(keys: Set<String>, target: String?) = change { it.move(keys, target) }
-    private suspend fun change(transform: (LibraryTree) -> LibrarySnapshot) {
+    private suspend fun change(transform: (LibraryTree) -> LibrarySnapshot) = storage.serializeMutation {
+        requireWritableStorage()
         gate.write {
             database.withTransaction {
                 val before = snapshot()
@@ -64,7 +60,8 @@ class LibraryRepository internal constructor(private val database: AppDatabase, 
         val records = selection.assetIds.toList().chunked(400).sumOf { database.flightDao().countMaterialLinks(it) }
         LibraryDeletePreview(selection.folderIds.size, selection.assetIds.size, records, selection.folderIds, selection.assetIds)
     }
-    suspend fun delete(keys: Set<String>, expected: LibraryDeletePreview? = null): Int {
+    suspend fun delete(keys: Set<String>, expected: LibraryDeletePreview? = null): Int = storage.serializeMutation {
+        requireWritableStorage()
         restoreUsage()
         var reservation: AutoCloseable? = null
         try { gate.write {
@@ -83,16 +80,26 @@ class LibraryRepository internal constructor(private val database: AppDatabase, 
                 selected.folderIds.toList().chunked(400).forEach { dao.deleteFolders(it) }
             }
         } } finally { reservation?.close() }
-        val remaining = retryCleanup()
+        val remaining = retryCleanupLocked()
         refreshCatalogAfterChange()
-        return remaining
+        remaining
     }
-    suspend fun retryCleanup(): Int = withContext(Dispatchers.IO) {
+    suspend fun retryCleanup(): Int = storage.serializeMutation { retryCleanupLocked() }
+    private suspend fun retryCleanupLocked(): Int = withContext(Dispatchers.IO) {
         cleanupMutex.withLock {
-            for (asset in dao.pendingCleanup()) {
+            val pending = dao.pendingCleanup()
+            if (pending.isNotEmpty() && storage.location().external) {
+                try { writeCatalog(mirrorBoth = true) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) {
+                    catalogProblem.value = "目录清单尚未更新，旧文件已保留，请重试清理"
+                    return@withLock pending.size
+                }
+            }
+            for (asset in pending) {
                 try {
                     usage.reserveDeletion(setOf(asset.id)).use {
-                        storage.files.removeObject(asset.id)
+                        removeLibraryObject(storage.activeDirectory(), asset.id)
                         gate.write { dao.finishCleanup(asset.id) }
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -117,61 +124,93 @@ class LibraryRepository internal constructor(private val database: AppDatabase, 
         dao.insert(asset.copy(folderId = parent, name = uniqueLibraryName(asset.name, dao.names(parent).toSet())))
     } } }
     suspend fun saveCover(id: String, positionMillis: Long?, jpeg: ByteArray): Unit = withContext(Dispatchers.IO) {
-        require(positionMillis == null || positionMillis >= 0L)
-        require(jpeg.isNotEmpty() && jpeg.size <= 4 * 1024 * 1024) { "封面大小无效" }
-        val owner = Any()
-        check(usage.hold(owner, id)) { "素材正在删除" }
-        try { coverMutex.withLock {
-            gate.write {
-                check(dao.asset(id)?.state == "ready") { "素材已不可用" }
-                val file = AtomicFile(storage.files.cover(id))
-                require(!file.baseFile.exists() || file.baseFile.length() <= 4 * 1024 * 1024) { "原封面无法读取" }
-                val previous = try { file.openRead().use {
-                    require(file.baseFile.length() <= 4 * 1024 * 1024) { "原封面无法读取" }
-                    it.readBytes()
-                } } catch (_: java.io.FileNotFoundException) { null }
-                withContext(kotlinx.coroutines.NonCancellable) {
-                    fun write(bytes: ByteArray) {
-                        val out = file.startWrite()
-                        try { out.write(bytes); file.finishWrite(out) }
-                        catch (e: Throwable) { file.failWrite(out); throw e }
-                    }
-                    try {
-                        write(jpeg)
-                        database.withTransaction {
-                            val asset = checkNotNull(dao.asset(id)?.takeIf { it.state == "ready" })
-                            dao.updateAssets(listOf(asset.copy(coverFrameMillis = positionMillis)))
+        storage.serializeMutation {
+            require(positionMillis == null || positionMillis >= 0L)
+            require(jpeg.isNotEmpty() && jpeg.size <= 4 * 1024 * 1024) { "封面大小无效" }
+            val owner = Any()
+            check(usage.hold(owner, id)) { "素材暂时不可用" }
+            try {
+                coverMutex.withLock {
+                    gate.write {
+                        check(dao.asset(id)?.state == "ready") { "素材已不可用" }
+                        val directory = storage.activeDirectory()
+                        val path = libraryCoverPath(id)
+                        val previous = if (directory.has(path)) directory.read(path).use { input ->
+                            val bytes = input.readBytesBounded(4 * 1024 * 1024)
+                            check(bytes.isNotEmpty()) { "原封面无法读取" }
+                            bytes
+                        } else null
+                        withContext(kotlinx.coroutines.NonCancellable) {
+                            try {
+                                directory.write(path) { it.write(jpeg) }
+                                database.withTransaction {
+                                    val asset = checkNotNull(dao.asset(id)?.takeIf { it.state == "ready" })
+                                    dao.updateAssets(listOf(asset.copy(coverFrameMillis = positionMillis)))
+                                }
+                            } catch (e: Throwable) {
+                                runCatching {
+                                    if (previous == null) directory.remove(path)
+                                    else directory.write(path) { it.write(previous) }
+                                }
+                                throw e
+                            }
                         }
-                    } catch (e: Throwable) {
-                        try { if (previous == null) file.delete() else write(previous) } catch (_: Exception) { /* A valid committed cover remains; original media is untouched. */ }
-                        throw e
                     }
                 }
-            }
-            coverVersion.value++
-            refreshCatalogAfterChange()
-        } } finally { usage.release(owner) }
+                invalidateStorage()
+                refreshCatalogAfterChange()
+            } finally { usage.release(owner) }
+        }
     }
-    /** Room is authoritative on this device; refresh this portable index after each import. */
-    suspend fun writeCatalog(): Unit = withContext(Dispatchers.IO) { catalogMutex.withLock {
-        storage.files.initialize()
-        val identity = AtomicFile(File(storage.files.root, "library-id"))
-        val id = if (identity.baseFile.exists()) identity.openRead().bufferedReader().use { it.readText() }
-            else UUID.randomUUID().toString().also { value ->
-                val stream = identity.startWrite()
-                try { stream.write(value.toByteArray()); identity.finishWrite(stream) }
-                catch (e: Exception) { identity.failWrite(stream); throw e }
-            }
+
+    internal fun invalidateStorage() { coverVersion.value++ }
+
+    internal suspend fun storageIdentity(): LibraryStorageState {
+        return dao.storageState() ?: run {
+            val internal = storage.directory(LibraryLocation())
+            val legacyId = if (internal.has("library-id")) internal.read("library-id").use {
+                requireLibraryId(it.readBytesBounded(128).decodeToString().trim())
+            } else null
+            val catalog = readLibraryCatalog(internal, legacy = true)
+            val identity = LibraryStorageState(
+                libraryId = legacyId ?: catalog?.libraryId ?: UUID.randomUUID().toString(),
+                revision = catalog?.revision ?: 0L
+            )
+            gate.write { dao.setStorageState(identity) }
+            identity
+        }
+    }
+
+    private suspend fun requireWritableStorage() = withContext(Dispatchers.IO) {
+        val location = storage.location()
+        if (location.external) storage.activeDirectory().children()
+    }
+
+    suspend fun recoverCatalog() = storage.serializeMutation { writeCatalog() }
+
+    /** Room is authoritative on this device. An unfinished mirror is retried separately. */
+    suspend fun writeCatalog(): Unit = writeCatalog(mirrorBoth = false)
+
+    private suspend fun writeCatalog(mirrorBoth: Boolean): Unit = withContext(Dispatchers.IO) { catalogMutex.withLock {
+        val current = storageIdentity()
+        val directory = storage.activeDirectory()
+        if (!directory.has(".nomedia")) directory.touch(".nomedia")
+        val previous = readLibraryCatalog(directory, legacy = !current.location().external)
+        check(previous == null || previous.libraryId == current.libraryId) { "存储位置已属于另一个素材库" }
         val snapshot = snapshot()
-        val catalog = Catalog(version = 1, libraryId = id, assets = snapshot.assets.filter { it.state == "ready" }, folders = snapshot.folders)
-        val file = AtomicFile(File(storage.files.root, "library.json"))
-        val stream = file.startWrite()
-        try { stream.write(Json.encodeToString(catalog).toByteArray()); file.finishWrite(stream) }
-        catch (e: Exception) { file.failWrite(stream); throw e }
+        val candidate = LibraryCatalog(libraryId = current.libraryId, revision = previous?.revision ?: 0L,
+            assets = snapshot.assets.filter { it.state == "ready" }, folders = snapshot.folders)
+        if (mirrorBoth || candidate != previous || previous.revision == 0L) {
+            val next = candidate.copy(revision = nextLibraryRevision(current.revision, previous))
+            writeLibraryCatalog(directory, next)
+            val committed = if (mirrorBoth) {
+                // Both fallbacks must stop referencing media before those files can be removed.
+                next.copy(revision = nextLibraryRevision(next.revision, next)).also { writeLibraryCatalog(directory, it) }
+            } else next
+            dao.setStorageState(current.copy(revision = committed.revision))
+        }
         catalogProblem.value = null
     } }
-    @Serializable private data class Catalog(val version: Int, val libraryId: String,
-        val assets: List<LibraryAsset>, val folders: List<LibraryFolder>)
 }
 
 data class LibraryDeletePreview(val folders: Int, val videos: Int, val records: Int,

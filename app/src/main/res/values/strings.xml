@@ -283,6 +283,7 @@
     <string name="achievement_description_special_30day_record">连续记录达到 30 天</string>
     <string name="achievement_short_special_30day_record">月度星</string>
 
+    <string name="backup_transfer_section">导出与恢复</string>
     <string name="backup_export_section">导出备份</string>
     <string name="backup_export_description">将所有记录和设置导出为 ZIP 文件，保存到 Downloads 文件夹。</string>
     <string name="backup_exporting">导出中...</string>
@@ -332,6 +333,11 @@
     <string name="card_order_instructions">长按左侧拖动柄调整顺序，右侧按钮控制首页显示。</string>
     <string name="card_order_visible">显示在首页</string>
     <string name="card_order_hidden">已隐藏</string>
+    <string name="card_order_reorder_named">调整%1$s的顺序</string>
+    <string name="card_order_move_up">向上移动</string>
+    <string name="card_order_move_down">向下移动</string>
+    <string name="card_order_hide_named">隐藏%1$s</string>
+    <string name="card_order_show_named">显示%1$s</string>
     <string name="card_order_checkin">打卡</string>
     <string name="card_order_overview">数据概览</string>
     <string name="card_order_trend">趋势图</string>
@@ -708,4 +714,32 @@
     <string name="restore_cancel">取消</string>
     <string name="about_libraries_acknowledgement">本项目开发过程中，使用了以下项目的部分或全部内容，为项目功能实现与效率提升提供了重要支撑。在此特别向所有相关开源项目的维护者与贡献者致以诚挚的感谢，感谢社区开发者们的开源共享精神。</string>
     <string name="action_more">更多操作</string>
+    <string name="library_storage_processing">正在处理存储位置…</string>
+    <string name="library_storage_title">素材库存储</string>
+    <string name="library_storage_summary">查看位置、迁移或重新接入素材库</string>
+    <string name="library_storage_transfer_notice">正在处理存储位置</string>
+    <string name="library_storage_pause">暂停迁移</string>
+    <string name="library_storage_reauthorize">重新授权</string>
+    <string name="library_storage_unavailable">素材库的文件夹无法访问</string>
+    <string name="library_storage_location">当前位置</string>
+    <string name="library_storage_external">自选文件夹</string>
+    <string name="library_storage_internal">应用内部存储</string>
+    <string name="library_storage_external_hint">重装后可以重新接入这个文件夹。</string>
+    <string name="library_storage_internal_hint">卸载应用会移除内部存储的素材。</string>
+    <string name="library_storage_move">迁移到自选文件夹</string>
+    <string name="library_storage_move_hint">把当前素材移到你选的文件夹</string>
+    <string name="library_storage_move_internal">迁回应用内部</string>
+    <string name="library_storage_move_internal_hint">把当前素材移回应用内部存储</string>
+    <string name="library_storage_attach">接入已有素材库</string>
+    <string name="library_storage_attach_hint">重装后，选择原文件夹找回里面的素材与分类</string>
+    <string name="library_storage_reauthorize_hint">选择原来的素材库文件夹</string>
+    <string name="library_storage_pending_reauthorize_hint">重新选择原位置或迁移目标</string>
+    <string name="library_storage_manage">管理存储</string>
+    <string name="library_storage_migration">整库迁移</string>
+    <string name="library_storage_cleanup_pending">已切换位置，旧副本待清理</string>
+    <string name="library_storage_migration_pending">迁移待继续，原库可照常使用</string>
+    <string name="library_storage_amount_progress">%1$s / %2$s</string>
+    <string name="library_storage_retry_cleanup">重试清理旧副本</string>
+    <string name="library_storage_resume">继续迁移</string>
+    <string name="library_storage_abandon">放弃迁移</string>
 </resources>

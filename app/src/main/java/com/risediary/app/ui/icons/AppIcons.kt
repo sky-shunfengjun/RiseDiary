@@ -2,34 +2,35 @@ package com.risediary.app.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Check
-import top.yukonga.miuix.kmp.icon.basic.Close
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Backup
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Hide
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Lock
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.extended.Show
-import top.yukonga.miuix.kmp.icon.extended.Sort
-import top.yukonga.miuix.kmp.icon.extended.Theme
-import top.yukonga.miuix.kmp.icon.extended.Tune
-import top.yukonga.miuix.kmp.icon.extended.Update
-import top.yukonga.miuix.kmp.icon.extended.UploadCloud
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Backup
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Update
+import top.yukonga.miuix.kmp.icon.symbol.UploadCloud
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 /**
  * 统一图标别名（Batch 6 引入，Dev16 校准）。
  *
  * 原则：
- * - miuix-icons 语义准确的直接用；
+ * - miuix-icons-symbol 语义准确的直接用；
  * - miuix 缺失或语义偏离的用 LucideIcons（描边 2px，风格与 miuix 一致）；
  * - 默认描边（空心），仅强调态（底栏选中）用 Filled 实心变体。
  */
@@ -37,33 +38,33 @@ object AppIcons {
     val Folder: ImageVector get() = LucideIcons.Folder
     val Search: ImageVector get() = LucideIcons.Search
     // ── miuix 直用 ──
-    val Add: ImageVector get() = MiuixIcons.Add
-    val ArrowBack: ImageVector get() = MiuixIcons.Back
-    val Backup: ImageVector get() = MiuixIcons.Backup
-    val Check: ImageVector get() = MiuixIcons.Basic.Check
+    val Add: ImageVector by lazy { MiuixIcons.Symbol.Add.toImageVector() }
+    val ArrowBack: ImageVector by lazy { MiuixIcons.Symbol.Back.toImageVector() }
+    val Backup: ImageVector by lazy { MiuixIcons.Symbol.Backup.toImageVector() }
+    val Check: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() }
     val CheckCircle: ImageVector get() = LucideIcons.CheckCircleOutline
     val Filter: ImageVector get() = LucideIcons.Filter
-    val ChevronLeft: ImageVector get() = MiuixIcons.ChevronBackward
-    val ChevronRight: ImageVector get() = MiuixIcons.ChevronForward
-    val Close: ImageVector get() = MiuixIcons.Basic.Close
-    val Delete: ImageVector get() = MiuixIcons.Delete
+    val ChevronLeft: ImageVector by lazy { MiuixIcons.Symbol.ChevronBackward.toImageVector() }
+    val ChevronRight: ImageVector by lazy { MiuixIcons.Symbol.ChevronForward.toImageVector() }
+    val Close: ImageVector by lazy { MiuixIcons.Symbol.Close1.toImageVector() }
+    val Delete: ImageVector by lazy { MiuixIcons.Symbol.Delete.toImageVector() }
     val DeleteForever: ImageVector get() = LucideIcons.Trash2
-    val Download: ImageVector get() = MiuixIcons.Download
-    val DragHandle: ImageVector get() = MiuixIcons.More
-    val Edit: ImageVector get() = MiuixIcons.Edit
-    val EditNote: ImageVector get() = MiuixIcons.Notes
-    val Info: ImageVector get() = MiuixIcons.Info
-    val Lock: ImageVector get() = MiuixIcons.Lock
+    val Download: ImageVector by lazy { MiuixIcons.Symbol.Download.toImageVector() }
+    val DragHandle: ImageVector by lazy { MiuixIcons.Symbol.More.toImageVector() }
+    val Edit: ImageVector by lazy { MiuixIcons.Symbol.Edit.toImageVector() }
+    val EditNote: ImageVector by lazy { MiuixIcons.Symbol.Notes.toImageVector() }
+    val Info: ImageVector by lazy { MiuixIcons.Symbol.Info.toImageVector() }
+    val Lock: ImageVector by lazy { MiuixIcons.Symbol.Lock.toImageVector() }
     val LockReset: ImageVector get() = LucideIcons.LockKeyhole
-    val Notes: ImageVector get() = MiuixIcons.Notes
-    val Palette: ImageVector get() = MiuixIcons.Theme
-    val Refresh: ImageVector get() = MiuixIcons.Refresh
-    val Reorder: ImageVector get() = MiuixIcons.Sort
-    val SystemUpdate: ImageVector get() = MiuixIcons.Update
-    val Tune: ImageVector get() = MiuixIcons.Tune
-    val Upload: ImageVector get() = MiuixIcons.UploadCloud
-    val Visibility: ImageVector get() = MiuixIcons.Show
-    val VisibilityOff: ImageVector get() = MiuixIcons.Hide
+    val Notes: ImageVector get() = EditNote
+    val Palette: ImageVector by lazy { MiuixIcons.Symbol.Theme.toImageVector() }
+    val Refresh: ImageVector by lazy { MiuixIcons.Symbol.Refresh.toImageVector() }
+    val Reorder: ImageVector by lazy { MiuixIcons.Symbol.Sort1.toImageVector() }
+    val SystemUpdate: ImageVector by lazy { MiuixIcons.Symbol.Update.toImageVector() }
+    val Tune: ImageVector by lazy { MiuixIcons.Symbol.Tune.toImageVector() }
+    val Upload: ImageVector by lazy { MiuixIcons.Symbol.UploadCloud.toImageVector() }
+    val Visibility: ImageVector by lazy { MiuixIcons.Symbol.Show.toImageVector() }
+    val VisibilityOff: ImageVector by lazy { MiuixIcons.Symbol.Hide.toImageVector() }
 
     // ── lucide 替代（语义更准 / 统一空心） ──
     val Alarm: ImageVector get() = LucideIcons.AlarmClock

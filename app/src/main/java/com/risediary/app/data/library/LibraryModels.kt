@@ -32,3 +32,17 @@ data class LibraryAsset(
 )
 
 enum class LibraryViewMode { GRID, LIST }
+
+@Entity(tableName = "library_storage")
+data class LibraryStorageState(
+    @PrimaryKey val slot: Int = 0,
+    val libraryId: String,
+    val tree: String? = null,
+    val document: String? = null,
+    val label: String? = null,
+    val revision: Long = 0
+) {
+    internal fun location() = LibraryLocation(tree, document, label)
+    internal fun at(location: LibraryLocation, revision: Long = this.revision) =
+        copy(tree = location.tree, document = location.document, label = location.label, revision = revision)
+}

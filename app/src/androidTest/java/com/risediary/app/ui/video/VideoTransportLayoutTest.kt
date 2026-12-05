@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -32,17 +34,20 @@ class VideoTransportLayoutTest {
     @Test fun libraryRowHasFullSizePlayThenSpeedAndTimerWithoutSeekOrLoopButtons() {
         lateinit var controller: Media3VideoPlayerController
         var started by mutableStateOf(false)
+        var rowWidth by mutableStateOf(320.dp)
+        var fontScale by mutableStateOf(1f)
         compose.setContent {
             val context = LocalContext.current
             controller = remember { Media3VideoPlayerController(context) }
             DisposableEffect(controller) { onDispose { controller.release() } }
-            MiuixTheme {
+            val currentDensity = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(currentDensity, fontScale)) { MiuixTheme {
                 VideoTransportControls(controller, null, 60_000L, false, false, rememberLayerBackdrop(), true, {},
-                    Modifier.width(320.dp), trailingAction = { size ->
+                    Modifier.width(rowWidth), trailingAction = { size ->
                         LibraryTimerControls(if (started) TimerSession(status = TimerStatus.RUNNING) else null, false,
                             rememberLayerBackdrop(), { started = true }, {}, {}, true, buttonSize = size)
                     })
-            }
+            } }
         }
         val play = compose.onNodeWithContentDescription("播放视频").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val speed = compose.onNodeWithText("1×").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -52,13 +57,19 @@ class VideoTransportLayoutTest {
         compose.onNodeWithContentDescription("单个视频循环").assertDoesNotExist()
         compose.onNodeWithContentDescription("快退 ${controller.player.seekBackIncrement / 1_000L} 秒").assertDoesNotExist()
         compose.onNodeWithContentDescription("快进 ${controller.player.seekForwardIncrement / 1_000L} 秒").assertDoesNotExist()
-        assertEquals(play.width, speed.width, 0.5f)
-        assertEquals(play.height, speed.height, 0.5f)
-        assertEquals(play.width, timer.width, 0.5f)
-        assertEquals(play.height, timer.height, 0.5f)
+        assertTrue(play.width > speed.width)
+        assertTrue(play.height > speed.height)
+        assertTrue(play.width > timer.width)
+        assertEquals(speed.height, timer.height, 0.5f)
         compose.onNodeWithContentDescription("开始计时").performClick()
         val finish = compose.onNodeWithContentDescription("我已起飞").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertEquals(play.width, finish.width, 0.5f)
+        assertEquals(timer.width, finish.width, 0.5f)
+        compose.runOnIdle { rowWidth = 284.dp; fontScale = 1.8f }
+        val compactPlay = compose.onNodeWithContentDescription("播放视频").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val compactTimer = compose.onNodeWithTag("library-timer-controls").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(compactPlay.width < play.width)
+        assertTrue(compactTimer.width < timer.width)
+        assertTrue(compactPlay.right < compactTimer.left)
     }
 
     @Test fun disablingControlsCancelsTemporaryScrubBeforeTheyAreShownAgain() {
