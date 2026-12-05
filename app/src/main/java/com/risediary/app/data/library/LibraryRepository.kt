@@ -85,14 +85,15 @@ class LibraryRepository internal constructor(private val database: AppDatabase, 
         remaining
     }
     suspend fun retryCleanup(): Int = storage.serializeMutation { retryCleanupLocked() }
-    private suspend fun retryCleanupLocked(): Int = withContext(Dispatchers.IO) {
+    internal suspend fun retryCleanupLocked(updateExternalCatalog: Boolean = false): Int = withContext(Dispatchers.IO) {
         cleanupMutex.withLock {
             val pending = dao.pendingCleanup()
-            if (pending.isNotEmpty() && storage.location().external) {
+            if ((pending.isNotEmpty() || updateExternalCatalog) && storage.location().external) {
                 try { writeCatalog(mirrorBoth = true) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) {
+                catch (error: Exception) {
                     catalogProblem.value = "目录清单尚未更新，旧文件已保留，请重试清理"
+                    if (pending.isEmpty()) throw error
                     return@withLock pending.size
                 }
             }
@@ -106,6 +107,15 @@ class LibraryRepository internal constructor(private val database: AppDatabase, 
                 catch (_: Exception) { /* The durable deleting row remains available for retry. */ }
             }
             dao.pendingCleanup().size
+        }
+    }
+
+    /** Called once the diary clear has committed, under both maintenance and storage exclusion. */
+    internal suspend fun markLibraryCleared() {
+        database.withTransaction {
+            val current = snapshot()
+            dao.updateAssets(current.assets.filter { it.state == "ready" }.map { it.copy(state = "deleting", folderId = null) })
+            current.folders.map { it.id }.chunked(400).forEach { dao.deleteFolders(it) }
         }
     }
     private suspend fun refreshCatalogAfterChange() {
@@ -123,6 +133,16 @@ class LibraryRepository internal constructor(private val database: AppDatabase, 
         val parent = asset.folderId?.takeIf { id -> dao.allFolders().any { it.id == id } }
         dao.insert(asset.copy(folderId = parent, name = uniqueLibraryName(asset.name, dao.names(parent).toSet())))
     } } }
+
+    /** Caller holds the storage mutation lock; UUIDs and existing directory choices stay intact. */
+    internal suspend fun restoreFolders(folders: List<LibraryFolder>) = gate.write {
+        database.withTransaction {
+            for (folder in folders) {
+                val name = uniqueLibraryName(folder.name, dao.names(folder.parentId).toSet())
+                dao.insertFolder(folder.copy(name = name))
+            }
+        }
+    }
     suspend fun saveCover(id: String, positionMillis: Long?, jpeg: ByteArray): Unit = withContext(Dispatchers.IO) {
         storage.serializeMutation {
             require(positionMillis == null || positionMillis >= 0L)

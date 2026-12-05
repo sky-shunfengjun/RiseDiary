@@ -29,6 +29,10 @@ class LibraryStorage internal constructor(val files: LibraryFileStorage, private
     private val mutation = Mutex()
     private val testInternal = LibraryLocation()
     internal suspend fun <T> serializeMutation(block: suspend () -> T): T = mutation.withLock { block() }
+    internal suspend fun <T> whenIdle(block: suspend () -> T): T {
+        check(mutation.tryLock()) { "素材库正在处理其他任务，请稍后再试" }
+        return try { block() } finally { mutation.unlock() }
+    }
     internal suspend fun location() = database?.libraryDao()?.storageState()?.location() ?: testInternal
     internal suspend fun activeDirectory(): LibraryDirectory {
         val state = database?.libraryDao()?.storageState()

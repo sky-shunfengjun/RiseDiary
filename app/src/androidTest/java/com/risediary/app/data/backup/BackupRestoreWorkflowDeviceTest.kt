@@ -1,6 +1,7 @@
 package com.risediary.app.data.backup
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
@@ -9,10 +10,16 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.risediary.app.data.*
 import com.risediary.app.data.entity.*
+import com.risediary.app.data.library.*
+import com.risediary.app.media.AndroidVideoFileAccess
 import com.risediary.app.service.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.json.JSONObject
 import org.junit.*
 import org.junit.Assert.*
@@ -32,6 +39,9 @@ class BackupRestoreWorkflowDeviceTest {
     private lateinit var manager: BackupManager
     private lateinit var timerHolder: TimerStateHolder
     private lateinit var directory: File
+    private lateinit var archives: LibraryBackupOperations
+    private lateinit var libraryStorage: LibraryStorage
+    private lateinit var grantScope: CoroutineScope
     private var prepared: String? = null
     private val a = "12345678-1234-1234-1234-123456789012"
     private val b = "87654321-4321-4321-4321-210987654321"
@@ -44,10 +54,26 @@ class BackupRestoreWorkflowDeviceTest {
         val clock=Clock.systemUTC()
         val timer=TimerSessionStore(Memory(),BootIdentityProvider { 1 },object : ElapsedRealtimeClock { override fun millis()=1000L },clock)
         timerHolder=TimerStateHolder()
-        manager=BackupManager(context,database,preferences,clock,timer,timerHolder)
+        val libraryContext = object : ContextWrapper(context) {
+            override fun getFilesDir() = File(directory, "files").apply { mkdirs() }
+            override fun getCacheDir() = File(directory, "cache").apply { mkdirs() }
+        }
+        val usage = LibraryUsageRegistry()
+        val guard = LibraryTimerGuard(timerHolder, timer)
+        val videoAccess = AndroidVideoFileAccess(libraryContext)
+        grantScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val grants = com.risediary.app.media.VideoGrantRegistry({ emptySet() }, videoAccess, gate, grantScope)
+        libraryStorage = LibraryStorage(libraryContext, database)
+        val repository = LibraryRepository(database, libraryStorage, gate, usage, guard)
+        val transfers = LibraryTransferManager(libraryContext, libraryStorage, repository, grants, gate)
+        val relocation = LibraryRelocation(libraryContext, libraryStorage, repository, database, usage, gate, guard, timerHolder)
+        archives = LibraryBackupOperations(libraryContext, libraryStorage, repository, relocation)
+        val clear = LibraryDataClear(libraryStorage, repository, usage, relocation, transfers, archives)
+        manager=BackupManager(context,database,preferences,clock,timer,timerHolder,videoAccess,clear)
     }
     @After fun teardown() = runBlocking {
         prepared?.let { manager.discardRestore(it) }
+        grantScope.cancel()
         database.close(); directory.deleteRecursively(); Unit
     }
     private fun flight(id: Long,global: String=a,note: String="local")=Flight(id,1000,61000,60,null,2.3f,
@@ -319,6 +345,66 @@ class BackupRestoreWorkflowDeviceTest {
         timerHolder.setPersistenceError(false)
         assertTrue(manager.clearAll() is BackupResult.Success)
         assertTrue(database.flightDao().getAll().isEmpty())
+    }
+
+    @Test fun diaryAndLibraryCanBeRestoredInEitherOrderWithoutLosingAssociation() = runBlocking {
+        val row = flight(7).copy(materialId = b, materialName = "saved name")
+        val diary = archive(listOf(BackupJsonCodec.flightToJson(row)))
+        val materialBackup = materialBackup(b)
+
+        assertTrue(restore(diary, RestoreMode.REPLACE) is BackupResult.Success)
+        assertEquals(b, database.flightDao().getAll().single().materialId)
+        assertNull(database.libraryDao().asset(b))
+        restoreLibrary(materialBackup)
+        assertEquals(b, database.libraryDao().asset(b)?.id)
+        assertEquals(b, database.flightDao().getAll().single().materialId)
+
+        assertTrue(manager.clearAll(includeMaterials = false) is BackupResult.Success)
+        assertTrue(libraryStorage.files.media(b).isFile)
+        assertTrue(restore(diary, RestoreMode.REPLACE) is BackupResult.Success)
+        assertEquals(b, database.libraryDao().asset(b)?.id)
+        assertEquals(b, database.flightDao().getAll().single().materialId)
+        assertEquals(1, archives.inspect(materialBackup).plan.skipped)
+    }
+
+    @Test fun requestedLibraryClearLeavesDiaryUntouchedWhenExternalAuthorizationIsMissing() = runBlocking {
+        database.flightDao().insertNew(flight(7))
+        database.libraryDao().setStorageState(LibraryStorageState(libraryId = b,
+            tree = "content://com.android.externalstorage.documents/tree/primary%3ARiseDiaryTest",
+            document = "primary:RiseDiaryTest/RiseDiaryLibrary"))
+        assertTrue(manager.clearAll(includeMaterials = true) is BackupResult.Failure)
+        assertEquals(listOf(7L), database.flightDao().getAll().map { it.id })
+        assertEquals(b, database.libraryDao().storageState()?.libraryId)
+    }
+
+    @Test fun requestedLibraryClearRemovesOnlyOwnedCopies() = runBlocking {
+        val backup = materialBackup(b)
+        restoreLibrary(backup)
+        database.flightDao().insertNew(flight(7).copy(materialId = b, materialName = "saved name"))
+        assertTrue(manager.clearAll(includeMaterials = true) is BackupResult.Success)
+        assertTrue(database.flightDao().getAll().isEmpty())
+        assertNull(database.libraryDao().asset(b))
+        assertFalse(libraryStorage.files.media(b).exists())
+        assertTrue(File(checkNotNull(backup.path)).isFile)
+    }
+
+    private fun materialBackup(id: String): Uri {
+        val source = FileLibraryDirectory(File(directory, "original-materials"))
+        val media = byteArrayOf(1, 2, 3, 4)
+        source.write(libraryMediaPath(id)) { it.write(media) }
+        val asset = LibraryAsset(id, null, "video", "clip.mp4", "clip", "video/mp4", media.size.toLong(),
+            1000, media.inputStream().libraryDigest().sha256, null, 1, "ready")
+        val file = File(directory, "source.rdlib")
+        file.outputStream().use { writeLibraryBackup(source, LibrarySnapshot(listOf(asset)), it) }
+        return Uri.fromFile(file)
+    }
+
+    private suspend fun restoreLibrary(backup: Uri) {
+        val preview = archives.inspect(backup)
+        archives.enqueueRestore(preview)
+        archives.run()
+        assertFalse(archives.status.value.failed)
+        assertFalse(archives.status.value.pending)
     }
 
     private class Memory : DataStore<Preferences> {

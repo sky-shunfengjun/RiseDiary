@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import com.risediary.app.data.library.LibraryLocation
+import com.risediary.app.data.library.LibraryBackupStatus
 import com.risediary.app.data.library.LibraryRelocationStatus
 import com.risediary.app.ui.theme.RiseDiaryTheme
 import org.junit.Assert.assertEquals
@@ -22,6 +24,31 @@ import org.junit.Test
 
 class LibraryStoragePageTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun backupActionsAreReachableAtLargeFontAndRunningTransferDisablesNewWork() {
+        var transfer by mutableStateOf(LibraryBackupStatus())
+        var selectedRestore = false
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
+                RiseDiaryTheme(themeMode = "dark") {
+                    LibraryStoragePage(LibraryRelocationStatus(), false, true, null, onBack = {},
+                        backupContent = {
+                            LibraryBackupGroup(transfer, true, onExport = {}, onRestore = { selectedRestore = true },
+                                onCancel = {}, onRetry = {}, onDiscard = {}, onDismiss = {})
+                        }, onAction = {})
+                }
+            }
+        }
+        compose.onNodeWithText("从备份恢复").performScrollTo().assertIsDisplayed().performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals(true, selectedRestore)
+            transfer = LibraryBackupStatus(pending = true, running = true, message = "正在恢复素材")
+        }
+        compose.onNodeWithText("备份素材库").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("从备份恢复").assertIsNotEnabled()
+    }
 
     @Test
     fun externalStorageActionsAreReachableDirectlyAtLargeFontSize() {
@@ -55,7 +82,7 @@ class LibraryStoragePageTest {
     fun internalStorageOffersSelectionAndReconnection() {
         compose.setContent {
             RiseDiaryTheme {
-                LibraryStoragePage(LibraryRelocationStatus(), false, true, null, {}, {})
+                LibraryStoragePage(LibraryRelocationStatus(), false, true, null, {}, onAction = {})
             }
         }
 

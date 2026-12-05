@@ -1,5 +1,7 @@
 package com.risediary.app.ui.library
 
+import android.app.Activity
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -35,6 +37,7 @@ fun LibraryScreen(vm: LibraryViewModel = hiltViewModel(), folderRootId: String? 
     val state by vm.state.collectAsStateWithLifecycle()
     val transfer by vm.transfers.state.collectAsStateWithLifecycle()
     val storage by vm.storageStatus.collectAsStateWithLifecycle()
+    val backup by vm.backupStatus.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val libraryRoute = remember(navigator) { navigator.current() }
     var importInfo by rememberSaveable { mutableStateOf(false) }
@@ -43,12 +46,31 @@ fun LibraryScreen(vm: LibraryViewModel = hiltViewModel(), folderRootId: String? 
     var moving by remember { mutableStateOf<Set<String>?>(null) }
     var deleting by remember { mutableStateOf<Pair<Set<String>, LibraryDeletePreview>?>(null) }
     var coverId by rememberSaveable { mutableStateOf<String?>(null) }
+    var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     if (LocalPageEffectsActive.current) LifecycleResumeEffect(vm) {
         vm.refreshStorage()
         vm.refreshRecommendation()
         onPauseOrDispose { }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.import(it, importFolder) }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val id = exportId
+        exportId = null
+        if (id != null && result.resultCode == Activity.RESULT_OK) result.data?.data?.let { vm.exportOriginal(id, it) }
+    }
+    fun requestExport(entry: LibraryEntry) {
+        val asset = entry.asset ?: return
+        if (exportId != null || backup.pending || storage.pending || !storage.available) return
+        val filename = asset.originalName.map { char ->
+            if (char.isISOControl() || char == '/' || char == '\\') '_' else char
+        }.joinToString("").trim().take(200).ifBlank { "视频" }
+        exportId = asset.id
+        exportPicker.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).setType(asset.mimeType)
+            .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+            .putExtra(Intent.EXTRA_TITLE, filename))
+    }
+    val onExport: ((LibraryEntry) -> Unit)? =
+        if (!backup.pending && !transfer.running && !storage.pending && storage.available && exportId == null) ::requestExport else null
     LaunchedEffect(folderRootId) { folderRootId?.let(vm::startFolderSession) }
     LaunchedEffect(folderRootId, state.snapshot.folders, state.loading) {
         if (folderRootId != null && !state.loading && state.folderDepth > 0 &&
@@ -81,7 +103,7 @@ fun LibraryScreen(vm: LibraryViewModel = hiltViewModel(), folderRootId: String? 
             { moving = shown.selected }, { requestDelete(shown.selected) }) { toolbar ->
             LibraryCreateMenuHost(
                 enabled = shown.selected.isEmpty() && !shown.loading && !shown.busy && !transfer.running &&
-                    storage.available && !storage.running,
+                    storage.available && !storage.running && !backup.running,
                 onImport = ::requestImport,
                 onCreateFolder = { edit = LibraryNameRequest(null, "") }
             ) { addButton ->
@@ -94,7 +116,12 @@ fun LibraryScreen(vm: LibraryViewModel = hiltViewModel(), folderRootId: String? 
                             onRetryTransfer = vm::retryTransfer, onDismissTransfer = vm::dismissTransfer, onClick = ::openEntry,
                             onSelect = { vm.toggle(it.key) }, onRename = { edit = LibraryNameRequest(it.key, it.name) },
                             onMove = { moving = setOf(it.key) }, onDelete = { requestDelete(setOf(it.key)) }, bottomSpacing = bottom,
-                            onCover = { coverId = it.asset?.id }, onReauthorize = if (!storage.available) ({ navigator.push(Route.LibraryStorage) }) else null,
+                             onCover = { coverId = it.asset?.id }, onReauthorize = if (!storage.available) ({ navigator.push(Route.LibraryStorage) }) else null,
+                             onExport = onExport.takeIf { shown.selected.isEmpty() }, backupContent = if (backup.message != null) ({
+                                 LibraryBackupProgress(backup, storage.available && !storage.pending && !shown.busy,
+                                     vm::cancelBackup, vm::retryBackup, vm::discardBackup, vm::dismissBackup,
+                                     Modifier.padding(vertical = 12.dp))
+                             }) else null,
                             recommendation = if (storage.available && !standalone && folderRootId == null && shown.recommendation != null) ({
                                 val density = LocalDensity.current
                                 val height = maxOf(LocalWindowInfo.current.containerDpSize.height / 3, header + maxOf(140.dp, (130f * density.fontScale).dp))
@@ -127,7 +154,7 @@ fun LibraryScreen(vm: LibraryViewModel = hiltViewModel(), folderRootId: String? 
         onMove = { vm.closeSearch(); moving = setOf(it.key) }, onDelete = { vm.closeSearch(); requestDelete(setOf(it.key)) },
         onMoveSelection = { val keys = state.selected; vm.closeSearch(); moving = keys },
         onDeleteSelection = { val keys = state.selected; vm.closeSearch(); requestDelete(keys) }, onClearSelection = vm::clearSelection,
-        onCover = { vm.closeSearch(); coverId = it.asset?.id })
+         onCover = { vm.closeSearch(); coverId = it.asset?.id }, onExport = onExport)
     LibraryCoverSheet(coverId?.let { id -> state.snapshot.assets.firstOrNull { it.id == id && it.state == "ready" } }, { coverId = null })
     if (importInfo) LiquidAlertDialog(onDismissRequest = { if (!state.busy) importInfo = false },
         title = { Text(stringResource(R.string.library_import)) }, text = { Text(stringResource(R.string.library_import_notice)) },

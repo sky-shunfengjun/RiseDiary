@@ -26,7 +26,7 @@ internal fun LibrarySearchSheet(state: LibraryBrowserState, onQuery: (String) ->
     onDismissFinished: () -> Unit, onMore: () -> Unit, onClick: (LibraryEntry) -> Unit, onSelect: (LibraryEntry) -> Unit,
     onRename: (LibraryEntry) -> Unit, onMove: (LibraryEntry) -> Unit, onDelete: (LibraryEntry) -> Unit,
     onMoveSelection: () -> Unit, onDeleteSelection: () -> Unit, onClearSelection: () -> Unit,
-    onCover: (LibraryEntry) -> Unit = {}) {
+    onCover: (LibraryEntry) -> Unit = {}, onExport: ((LibraryEntry) -> Unit)? = null) {
     var retained by remember { mutableStateOf<LibraryBrowserState?>(null) }
     if (state.searching) SideEffect { retained = state }
     val shown = if (state.searching) state else retained ?: return
@@ -60,7 +60,9 @@ internal fun LibrarySearchSheet(state: LibraryBrowserState, onQuery: (String) ->
                         LibraryBrowserItem(entry, list = true, showPath = true, selected = entry.key in shown.selected, enabled = enabled,
                             onClick = { keyboard?.hide(); onClick(entry) }, onSelect = { onSelect(entry) }, onRename = { onRename(entry) },
                             onMove = { onMove(entry) }, onDelete = { onDelete(entry) }, onMenuOpen = { keyboard?.hide() },
-                            onCover = if (entry.asset != null) ({ onCover(entry) }) else null)
+                             onCover = if (entry.asset != null) ({ onCover(entry) }) else null,
+                             onExport = if (shown.selected.isEmpty() && entry.asset != null && onExport != null)
+                                 ({ onExport(entry) }) else null)
                     }
                     if (shown.searchHasMore) item { TextButton("加载更多", onMore, enabled = enabled) }
                 }

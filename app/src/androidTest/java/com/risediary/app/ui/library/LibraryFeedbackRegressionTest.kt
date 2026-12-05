@@ -5,12 +5,15 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
 import com.risediary.app.data.library.*
 import com.risediary.app.ui.theme.RiseDiaryTheme
 import org.junit.Assert.*
@@ -51,6 +54,35 @@ class LibraryFeedbackRegressionTest {
         }
         compose.onNodeWithText("此文件夹暂无素材").assertIsDisplayed()
         compose.onNodeWithText("导入视频").assertDoesNotExist()
+    }
+
+    @Test fun emptyLibraryCentersTheImportActionAndKeepsItUsableAtLargeFontSize() {
+        var state by mutableStateOf(LibraryBrowserState(loading = false))
+        var imports = 0
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
+                RiseDiaryTheme {
+                    Box(Modifier.size(320.dp, 440.dp).testTag("empty-library-viewport")) {
+                        LibraryBrowserContent(state, LibraryTransferState(), rememberLazyGridState(), 48.dp,
+                            onMore = {}, onRetry = {}, onRetryCleanup = {}, onImport = { imports++ },
+                            onCancelTransfer = {}, onRetryTransfer = {}, onDismissTransfer = {},
+                            onClick = {}, onSelect = {}, onRename = {}, onMove = {}, onDelete = {}, bottomSpacing = 64.dp)
+                    }
+                }
+            }
+        }
+        val viewport = compose.onNodeWithTag("empty-library-viewport").fetchSemanticsNode().boundsInRoot
+        val action = compose.onNodeWithText("导入视频").assertIsDisplayed()
+        val button = action.fetchSemanticsNode().boundsInRoot
+        assertEquals(viewport.center.x, button.center.x, 1f)
+        assertTrue(button.center.y > viewport.center.y)
+        action.performTouchInput { click() }
+        compose.runOnIdle {
+            assertEquals(1, imports)
+            state = state.copy(busy = true)
+        }
+        action.assertIsNotEnabled()
     }
 
     @Test fun changingViewAndSortKeepsTheGridStateAndTheCurrentItemActions() {

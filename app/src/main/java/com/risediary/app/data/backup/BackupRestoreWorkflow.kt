@@ -269,7 +269,7 @@ internal class BackupRestoreWorkflow(private val context: Context, private val d
         if (answer is RestoreConfirmation.Finished) cleanup()
         answer
     }
-    suspend fun clearAll(): BackupResult = mutex.withLock {
+    suspend fun clearAll(afterDiaryCommit: (suspend () -> Unit)? = null): BackupResult = mutex.withLock {
         preferences.maintenanceGate.maintenance {
             val original = source()
             requireTimerReady(original.timer)
@@ -285,11 +285,16 @@ internal class BackupRestoreWorkflow(private val context: Context, private val d
                 preferences.clearAppLockForMaintenance()
                 timerStore.save(TimerSession()); timerHolder.set(TimerSession())
                 journal.clear()
-                BackupResult.Success("所有数据已清除")
             } catch (failure: Throwable) {
                 val rollback = runCatching { restoreJournal(); journal.clear() }
                 if (rollback.isFailure) preferences.maintenanceGate.requireRecovery()
-                BackupResult.Failure(if (rollback.isSuccess) "清除失败，已还原原数据" else "原数据尚未完整还原，请重试还原",failure)
+                return@maintenance BackupResult.Failure(if (rollback.isSuccess) "清除失败，已还原原数据" else "原数据尚未完整还原，请重试还原",failure)
+            }
+            try {
+                afterDiaryCommit?.invoke()
+                BackupResult.Success("日记和设置已清除")
+            } catch (failure: Exception) {
+                BackupResult.Failure("日记已清除，素材未清除。请检查素材库后重试。", failure)
             }
         }
     }

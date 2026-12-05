@@ -43,6 +43,7 @@ internal fun LibraryStoragePage(
     controlsEnabled: Boolean,
     requestError: String?,
     onBack: () -> Unit,
+    backupContent: @Composable () -> Unit = {},
     onAction: (LibraryStorageAction) -> Unit
 ) {
     val colors = MiuixTheme.colorScheme
@@ -141,6 +142,7 @@ internal fun LibraryStoragePage(
                 }
             }
         }
+        backupContent()
     }
 }
 

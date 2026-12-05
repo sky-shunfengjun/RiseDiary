@@ -71,6 +71,7 @@ class LibraryRelocation @Inject constructor(
         if (file.baseFile.exists()) throw e
         null
     }
+    internal fun hasPendingMove(): Boolean = pending() != null
     private fun save(move: LibraryMove) {
         val out = file.startWrite()
         try { out.write(Json.encodeToString(move).encodeToByteArray()); file.finishWrite(out) }
@@ -130,6 +131,9 @@ class LibraryRelocation @Inject constructor(
                 val destination = DocumentLibraryDirectory.select(resolver, tree, action == LibraryLocationAction.MOVE)
                 val location = LibraryLocation(tree.toString(), destination.rootId, destination.label())
                 val start = storage.serializeMutation {
+                    check(action == LibraryLocationAction.REAUTHORIZE || !hasLibraryBackupTask(context)) {
+                        "请先完成或放弃上次素材备份、恢复或导出"
+                    }
                     when (action) {
                         LibraryLocationAction.MOVE -> prepareMove(location)
                         LibraryLocationAction.ATTACH, LibraryLocationAction.REAUTHORIZE -> {
@@ -155,6 +159,7 @@ class LibraryRelocation @Inject constructor(
 
     private suspend fun prepareMove(target: LibraryLocation): Boolean {
         checkTimer()
+        check(!hasLibraryBackupTask(context)) { "请先完成或放弃上次素材备份、恢复或导出" }
         check(pending() == null) { "请先继续或放弃上次迁移" }
         val current = repository.storageIdentity()
         check(!current.location().samePlace(target)) { "已在使用这个位置" }

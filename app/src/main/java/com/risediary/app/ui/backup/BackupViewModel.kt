@@ -29,7 +29,7 @@ class BackupViewModel @Inject constructor(private val coordinator: BackupOperati
     fun confirmRestore() = coordinator.confirmPreview()
     fun discardRestore() = coordinator.discardPreview()
     override fun onCleared() { coordinator.discardPreview() }
-    fun clearAllData() = coordinator.start(true, coordinator.manager::clearAll)
+    fun clearAllData(includeMaterials: Boolean) = coordinator.start(true) { coordinator.manager.clearAll(includeMaterials) }
     fun retryRecovery() = coordinator.start(true, coordinator.manager::retryRecovery)
     fun resetState() = coordinator.reset()
 }

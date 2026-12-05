@@ -16,10 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,9 +44,10 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
     onClick: (LibraryEntry) -> Unit, onSelect: (LibraryEntry) -> Unit, onRename: (LibraryEntry) -> Unit,
     onMove: (LibraryEntry) -> Unit, onDelete: (LibraryEntry) -> Unit,
     bottomSpacing: Dp = mainPageBottomSpacing(), recommendation: (@Composable () -> Unit)? = null,
-    onCover: (LibraryEntry) -> Unit = {}, onReauthorize: (() -> Unit)? = null) {
+    onCover: (LibraryEntry) -> Unit = {}, onReauthorize: (() -> Unit)? = null,
+    onExport: ((LibraryEntry) -> Unit)? = null, backupContent: (@Composable () -> Unit)? = null) {
     if (!state.loading && state.error == null && state.folderId != null && state.entries.isEmpty() &&
-        transfer.items.isEmpty() && state.cleanupPending == 0 && onReauthorize == null) {
+        transfer.items.isEmpty() && state.cleanupPending == 0 && onReauthorize == null && backupContent == null) {
         Box(Modifier.fillMaxSize().padding(top = headerHeight + 8.dp, bottom = minOf(bottomSpacing, 16.dp)), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(AppIcons.Folder, null, Modifier.size(64.dp), tint = MiuixTheme.colorScheme.onSurface.copy(alpha = .2f))
@@ -54,12 +58,20 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
         return
     }
     val list = state.view == LibraryViewMode.LIST
+    val topSpacing = if (recommendation == null) headerHeight + 8.dp else 0.dp
+    val showRootEmpty = !state.loading && state.error == null && state.entries.isEmpty() && state.folderId == null
+    val centerEmptyPrompt = showRootEmpty && !state.searching && recommendation == null && state.recommendationError == null &&
+        transfer.items.isEmpty() && state.cleanupPending == 0 && onReauthorize == null && backupContent == null
+    var viewportHeight by remember { mutableIntStateOf(0) }
+    val promptMinHeight = if (centerEmptyPrompt) with(LocalDensity.current) {
+        (viewportHeight.toDp() - topSpacing - bottomSpacing).coerceAtLeast(0.dp)
+    } else 0.dp
     // The full-bleed recommendation must stay attached to the top edge during a pull.
     val edgeEffect = if (recommendation == null) rememberOverscrollEffect() else null
     LazyVerticalGrid(if (list) GridCells.Fixed(1) else GridCells.Adaptive(150.dp), state = grid,
         overscrollEffect = edgeEffect,
-        modifier = Modifier.fillMaxSize().imePadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = if (recommendation == null) headerHeight + 8.dp else 0.dp, bottom = bottomSpacing),
+        modifier = Modifier.fillMaxSize().imePadding().onSizeChanged { viewportHeight = it.height },
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = topSpacing, bottom = bottomSpacing),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(if (list) 4.dp else 16.dp)) {
         if (recommendation != null) item(key = "daily-recommendation", span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.libraryFullBleed()) { recommendation() }
@@ -80,6 +92,9 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
         if (transfer.items.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             LibraryTransferCard(transfer, onCancelTransfer, onRetryTransfer, onDismissTransfer)
         }
+        if (backupContent != null) item(key = "library-backup-status", span = { GridItemSpan(maxLineSpan) }) {
+            backupContent()
+        }
         if (state.cleanupPending > 0) item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${state.cleanupPending} 个素材的文件尚未清理，空间还未完全释放。", style = MiuixTheme.textStyles.body2)
@@ -92,19 +107,21 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
                 TextButton("重试读取", onRetry, enabled = !state.busy)
             }
         } }
-        if (!state.loading && state.error == null && state.entries.isEmpty() && state.folderId == null) item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (!state.searching) Text(stringResource(R.string.library_empty_title), style = MiuixTheme.textStyles.title3)
-                RiseEmptyState(if (state.searching && state.query.isNotBlank()) "没有找到匹配的素材或文件夹，换个名称试试。"
-                    else stringResource(R.string.library_empty_description), icon = AppIcons.Video)
-                if (!state.searching) RiseDialogActionButton(RiseDialogAction(stringResource(R.string.library_import), onImport, DialogActionTone.Normal,
-                    enabled = !state.busy && !transfer.running && onReauthorize == null), emphasized = true)
+        if (showRootEmpty) item(key = "library-empty", span = { GridItemSpan(maxLineSpan) }) {
+            if (state.searching) {
+                RiseEmptyState(if (state.query.isNotBlank()) "没有找到匹配的素材或文件夹，换个名称试试。"
+                    else stringResource(R.string.library_empty_description),
+                    modifier = Modifier.padding(vertical = 24.dp), icon = AppIcons.Video)
+            } else {
+                LibraryEmptyPrompt(promptMinHeight, enabled = !state.busy && !transfer.running && onReauthorize == null,
+                    onImport = onImport)
             }
         }
         items(state.entries, key = { it.key }, contentType = { if (it.folder != null) "folder" else "video" }) { entry ->
             LibraryBrowserItem(entry, list, false, entry.key in state.selected, !state.busy,
                 onClick = { onClick(entry) }, onSelect = { onSelect(entry) }, onRename = { onRename(entry) },
                 onMove = { onMove(entry) }, onDelete = { onDelete(entry) }, onCover = if (entry.asset != null) ({ onCover(entry) }) else null,
+                onExport = if (entry.asset != null && onExport != null) ({ onExport(entry) }) else null,
                 modifier = Modifier.animateItem(
                     fadeInSpec = null, fadeOutSpec = null,
                     placementSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
@@ -116,9 +133,38 @@ internal fun LibraryBrowserContent(state: LibraryBrowserState, transfer: Library
 }
 
 @Composable
+private fun LibraryEmptyPrompt(minHeight: Dp, enabled: Boolean, onImport: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = minHeight).padding(vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+    ) {
+        RiseContentIcon(AppIcons.Video)
+        Text(stringResource(R.string.library_empty_title), Modifier.semantics { heading() },
+            style = MiuixTheme.textStyles.title3, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.library_empty_description), style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary, textAlign = TextAlign.Center)
+        TextButton(
+            text = stringResource(R.string.library_import),
+            onClick = onImport,
+            enabled = enabled,
+            modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp),
+            cornerRadius = 1000.dp,
+            colors = ButtonDefaults.textButtonColors(
+                color = colors.primary.copy(alpha = .12f),
+                textColor = colors.primary,
+                disabledColor = colors.onSurface.copy(alpha = .06f),
+                disabledTextColor = colors.onSurface.copy(alpha = .38f)
+            )
+        )
+    }
+}
+
+@Composable
 internal fun LibraryBrowserItem(entry: LibraryEntry, list: Boolean, showPath: Boolean, selected: Boolean, enabled: Boolean,
     onClick: () -> Unit, onSelect: () -> Unit, onRename: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onMenuOpen: () -> Unit = {},
-    onCover: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+    onCover: (() -> Unit)? = null, modifier: Modifier = Modifier, onExport: (() -> Unit)? = null) {
     var menu by remember(entry.key) { mutableStateOf(false) }
     // Moving between the two layouts keeps the existing cover producer and decoded image.
     val cover = remember(entry.key) {
@@ -170,6 +216,12 @@ internal fun LibraryBrowserItem(entry: LibraryEntry, list: Boolean, showPath: Bo
             }
             LibraryMenuRow("重命名", AppIcons.Edit, enabled = enabled) { menu = false; onRename() }
             LibraryMenuRow("移动", AppIcons.Reorder, enabled = enabled) { menu = false; onMove() }
+            if (onExport != null) {
+                LibraryMenuRow(stringResource(R.string.library_export_original), AppIcons.Download, enabled = enabled) {
+                    menu = false
+                    onExport()
+                }
+            }
             LibraryMenuDivider()
             LibraryMenuRow("多选", AppIcons.CheckCircle, enabled = enabled) { menu = false; onSelect() }
             LibraryMenuDivider()

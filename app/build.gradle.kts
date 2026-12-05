@@ -29,8 +29,8 @@ android {
         applicationId = "com.risediary.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 157
-        versionName = "2.0.1 Dev23"
+        versionCode = 159
+        versionName = "2.0.1 Dev25"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

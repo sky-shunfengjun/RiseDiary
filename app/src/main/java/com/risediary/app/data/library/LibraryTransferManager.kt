@@ -37,8 +37,9 @@ class LibraryTransferManager @Inject constructor(@ApplicationContext private val
     suspend fun refresh() = withContext(Dispatchers.IO) {
         mutex.withLock { load() }
     }
+    internal fun hasPendingImport() = journal.read().remaining.isNotEmpty()
     suspend fun enqueue(uris: List<Uri>, folderId: String? = null) = withContext(Dispatchers.IO) {
-        mutex.withLock {
+        storage.whenIdle { mutex.withLock {
             load()
             check(!mutable.value.running) { "正在导入，请等待完成" }
             val pending = mutable.value.remaining
@@ -54,7 +55,7 @@ class LibraryTransferManager @Inject constructor(@ApplicationContext private val
                 // Only original picker URIs use the grant ledger; library playback never does.
                 grants.acquire("library-import", uri.toString(), Intent.FLAG_GRANT_READ_URI_PERMISSION, retained)
             }
-        }
+        } }
     }
     fun cancel() { activeJob?.cancel(CancellationException("导入已暂停")) }
     suspend fun dismissResult(discardPending: Boolean = false) = withContext(Dispatchers.IO) {

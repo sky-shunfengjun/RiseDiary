@@ -43,7 +43,8 @@ private data class BrowserOperation(val busy: Boolean = false, val error: String
 class LibraryViewModel @Inject constructor(private val repository: LibraryRepository,
     private val preferences: UserPreferences, private val saved: SavedStateHandle,
     val transfers: LibraryTransferManager, @ApplicationContext private val context: Context,
-    private val recommender: LibraryRecommender, private val relocation: LibraryRelocation) : ViewModel() {
+    private val recommender: LibraryRecommender, private val relocation: LibraryRelocation,
+    private val backups: LibraryBackupOperations) : ViewModel() {
     private val location = MutableStateFlow(BrowserLocation(null))
     private var folderHistory: LibraryFolderHistory? = null
     private val operation = MutableStateFlow(BrowserOperation())
@@ -106,6 +107,7 @@ class LibraryViewModel @Inject constructor(private val repository: LibraryReposi
             try {
                 transfers.refresh()
                 relocation.refresh()
+                backups.refresh()
                 retryCleanupNow()
                 if (relocation.state.value.location.external && relocation.state.value.available)
                     repository.recoverCatalog()
@@ -115,6 +117,7 @@ class LibraryViewModel @Inject constructor(private val repository: LibraryReposi
         }
     }
     internal val storageStatus = relocation.state
+    internal val backupStatus = backups.status
     internal fun refreshStorage() { viewModelScope.launch { relocation.refresh() } }
     fun more() { location.update { it.copy(limit = it.limit + 100) } }
     fun startFolderSession(root: String) {
@@ -186,6 +189,21 @@ class LibraryViewModel @Inject constructor(private val repository: LibraryReposi
     }
     fun retryTransfer() = action { startService() }
     fun dismissTransfer(discardPending: Boolean = false) = action { transfers.dismissResult(discardPending) }
+    internal fun exportOriginal(id: String, uri: Uri) = action {
+        backups.enqueueExport(uri, id)
+        startBackup()
+    }
+    internal fun retryBackup() = action { startBackup() }
+    internal fun discardBackup() = action { backups.discard() }
+    internal fun dismissBackup() = backups.dismissResult()
+    internal fun cancelBackup() {
+        context.startService(Intent(context, LibraryTransferService::class.java).setAction(LibraryTransferService.CANCEL_BACKUP))
+    }
+
+    private fun startBackup() {
+        ContextCompat.startForegroundService(context,
+            Intent(context, LibraryTransferService::class.java).setAction(LibraryTransferService.BACKUP))
+    }
     private fun action(markBusy: Boolean = true, block: suspend () -> Unit) {
         if (operation.value.busy) return
         operation.update { it.copy(busy = markBusy, error = null) }

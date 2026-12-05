@@ -84,7 +84,8 @@ class BackupManager @Inject constructor(
     private val clock: Clock,
     private val timerStore: com.risediary.app.service.TimerSessionStore,
     private val timerHolder: com.risediary.app.service.TimerStateHolder,
-    private val videoAccess: VideoFileAccess = AndroidVideoFileAccess(context)
+    private val videoAccess: VideoFileAccess = AndroidVideoFileAccess(context),
+    private val libraryClear: com.risediary.app.data.library.LibraryDataClear? = null
 ) {
     val needsUserSelectedExportDestination: Boolean
         get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
@@ -174,8 +175,13 @@ class BackupManager @Inject constructor(
         } catch (_: Exception) { BackupResult.Success("数据恢复成功，视频可在记录详情中重新关联") }
     }
 
-    suspend fun clearAll(): BackupResult = withContext(Dispatchers.IO) {
-        try { workflow.clearAll() } catch (failure: Exception) { BackupResult.Failure("清除未完成：${failure.readableMessage()}",failure) }
+    suspend fun clearAll(includeMaterials: Boolean = false): BackupResult = withContext(Dispatchers.IO) {
+        try {
+            if (includeMaterials) checkNotNull(libraryClear).clear { workflow.clearAll(it) }
+            else workflow.clearAll()
+        } catch (failure: Exception) {
+            BackupResult.Failure("清除未完成：${failure.readableMessage()}", failure)
+        }
     }
 
     suspend fun retryRecovery(): BackupResult = withContext(Dispatchers.IO) {
